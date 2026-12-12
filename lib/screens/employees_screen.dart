@@ -12,6 +12,7 @@ import '../widgets/app_date_picker.dart';
 import '../widgets/confirm_delete_dialog.dart';
 import 'import_screen.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/app_filter_bar.dart';
 
 class EmployeesScreen extends StatefulWidget {
   const EmployeesScreen({super.key});
@@ -153,46 +154,17 @@ class _EmployeesScreenState extends State<EmployeesScreen> {
             ),
             const SizedBox(height: 12),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: List.generate(filters.length, (index) {
-                  bool active = selectedFilter == index;
-                  return Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        left: index == filters.length - 1 ? 0 : 6.0,
-                      ),
-                      child: GestureDetector(
-                        onTap: () => setState(() => selectedFilter = index),
-                        child: Container(
-                          height: 38,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: active
-                                ? const Color(0xff1D4ED8)
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: active
-                                  ? const Color(0xff1D4ED8)
-                                  : Colors.grey.shade200,
-                            ),
-                          ),
-                          child: Text(
-                            filters[index],
-                            style: TextStyle(
-                              color: active ? Colors.white : Colors.black87,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: AppFilterBar(
+            filters: filters,
+            selectedFilter: filters[selectedFilter],
+            onFilterChanged: (value) {
+           setState(() {
+        selectedFilter = filters.indexOf(value);
+      });
+    },
+  ),
+),
             const SizedBox(height: 10),
             Container(
               width: double.infinity,

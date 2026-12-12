@@ -10,7 +10,7 @@ import '../providers/alert_provider.dart';
 import '../services/notification_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/empty_state.dart';
-
+import '../widgets/app_filter_bar.dart';
 class DocumentsScreen extends StatefulWidget {
   const DocumentsScreen({super.key});
 
@@ -482,48 +482,20 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               ),
             ),
             const SizedBox(height: 15),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: List.generate(filters.length, (index) {
-                  final active = selectedFilter == index;
-                  return Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        left: index == filters.length - 1 ? 0 : 8,
-                      ),
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() => selectedFilter = index);
-                        },
-                        child: Container(
-                          height: 42,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: active ? primaryBlue : Colors.white,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: active
-                                  ? primaryBlue
-                                  : Colors.grey.shade200,
-                            ),
-                          ),
-                          child: Text(
-                            filters[index],
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: active ? Colors.white : Colors.black87,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-              ),
-            ),
+
+Padding(
+  padding: const EdgeInsets.symmetric(horizontal: 16),
+  child: AppFilterBar(
+    filters: filters,
+    selectedFilter: filters[selectedFilter],
+    onFilterChanged: (value) {
+      setState(() {
+        selectedFilter = filters.indexOf(value);
+      });
+    },
+    height: 42,
+  ),
+),
             const SizedBox(height: 15),
             Expanded(
               child: Container(

@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,7 @@ import '../utils/renewal_calculator.dart';
 import '../utils/family_visit_calculator.dart';
 import '../widgets/renewal_dialog.dart';
 import '../widgets/action_result_dialog.dart';
+import '../widgets/app_filter_bar.dart';
 
 class AlertsScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -124,7 +126,6 @@ class _AlertsScreenState extends State<AlertsScreen> {
         _documents
           ..clear()
           ..addAll(loaded);
-
         _loadingDocuments = false;
       });
     } catch (_) {
@@ -139,7 +140,6 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
   int _daysRemaining(DateTime date) {
     final now = DateTime.now();
-
     final today = DateTime(now.year, now.month, now.day);
 
     final target = DateTime(
@@ -157,10 +157,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
     final result = <_AlertItem>[];
 
-    // =====================================================
     // تنبيهات هويات الموظفين
-    // =====================================================
-
     for (final employee in employees) {
       final date = _parseDate(employee.expiryDate);
 
@@ -187,16 +184,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
       }
     }
 
-    // =====================================================
     // تنبيهات الزيارات والتأمين
-    // =====================================================
-
     for (final visit in visits) {
       final visitDate = _parseDate(visit.expiryDate);
-
-      final insuranceDate = _parseDate(
-        visit.insuranceExpiryDate,
-      );
+      final insuranceDate = _parseDate(visit.insuranceExpiryDate);
 
       final visitNumber = visit.borderNumber.isNotEmpty
           ? visit.borderNumber
@@ -204,15 +195,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
               ? visit.visaNumber
               : visit.passportNumber);
 
-      // -----------------------------------------------------
-      // تنبيه انتهاء الزيارة
-      // يبقى على 30 يوماً كما كان سابقاً
-      // -----------------------------------------------------
-
       if (visitDate != null) {
         final days = _daysRemaining(visitDate);
 
-        if (days <= 30) {
+        if (days <= 7) {
           result.add(
             _AlertItem(
               type: 'زيارة عائلية',
@@ -232,11 +218,6 @@ class _AlertsScreenState extends State<AlertsScreen> {
           );
         }
       }
-
-      // -----------------------------------------------------
-      // تنبيه انتهاء تأمين الزيارة
-      // يظهر عندما يتبقى 90 يوماً أو أقل
-      // -----------------------------------------------------
 
       if (insuranceDate != null) {
         final days = _daysRemaining(insuranceDate);
@@ -265,10 +246,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
       }
     }
 
-    // =====================================================
     // تنبيهات الوثائق
-    // =====================================================
-
     for (final document in _documents) {
       final date = _parseDate(document['expiry'] ?? '');
 
@@ -298,10 +276,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 : (days < 0
                     ? 'الوثيقة منتهية وتحتاج إلى تجديد.'
                     : 'الوثيقة تحتاج إلى متابعة وتجديد قريباً.'),
-            icon: _documentIcon(
-              document['icon'],
-              type,
-            ),
+            icon: _documentIcon(document['icon'], type),
             iconColor: Colors.teal,
             actionText: type == 'السجل التجاري'
                 ? 'التأكيد السنوي'
@@ -312,7 +287,6 @@ class _AlertsScreenState extends State<AlertsScreen> {
       }
     }
 
-    // ترتيب التنبيهات حسب أقرب تاريخ انتهاء
     result.sort(
       (a, b) => a.expiryDate.compareTo(b.expiryDate),
     );
@@ -333,13 +307,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
       return Icons.shield_outlined;
     }
 
-    if (icon == '📁') {
-      return Icons.folder_outlined;
-    }
-
-    if (icon == '📌') {
-      return Icons.push_pin_outlined;
-    }
+    if (icon == '📁') return Icons.folder_outlined;
+    if (icon == '📌') return Icons.push_pin_outlined;
 
     return Icons.description_outlined;
   }
@@ -349,13 +318,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
       return 'منتهي منذ ${days.abs()} يوم';
     }
 
-    if (days == 0) {
-      return 'ينتهي اليوم';
-    }
-
-    if (days == 1) {
-      return 'متبقي يوم واحد';
-    }
+    if (days == 0) return 'ينتهي اليوم';
+    if (days == 1) return 'متبقي يوم واحد';
 
     return 'متبقي $days يوم';
   }
@@ -364,14 +328,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
     return '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   }
 
-  List<_AlertItem> _filteredAlerts(
-    List<_AlertItem> alerts,
-  ) {
+  List<_AlertItem> _filteredAlerts(List<_AlertItem> alerts) {
     switch (selectedTab) {
       case 1:
-        return alerts
-            .where((a) => a.type == 'هوية موظف')
-            .toList();
+        return alerts.where((a) => a.type == 'هوية موظف').toList();
 
       case 2:
         return alerts
@@ -401,9 +361,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
   Widget build(BuildContext context) {
     final alerts = _buildAlerts();
 
-    final employeesCount = alerts
-        .where((a) => a.type == 'هوية موظف')
-        .length;
+    final employeesCount =
+        alerts.where((a) => a.type == 'هوية موظف').length;
 
     final visitsCount = alerts
         .where(
@@ -422,18 +381,16 @@ class _AlertsScreenState extends State<AlertsScreen> {
         )
         .length;
 
-    final expiredCount = alerts
-        .where((a) => _daysRemaining(a.expiryDate) < 0)
-        .length;
+    final expiredCount =
+        alerts.where((a) => _daysRemaining(a.expiryDate) < 0).length;
 
     final urgentCount = alerts.where((a) {
       final d = _daysRemaining(a.expiryDate);
       return d >= 0 && d <= 7;
     }).length;
 
-    final followUpCount = alerts
-        .where((a) => _daysRemaining(a.expiryDate) >= 0)
-        .length;
+    final followUpCount =
+        alerts.where((a) => _daysRemaining(a.expiryDate) >= 0).length;
 
     final visibleAlerts = _filteredAlerts(alerts);
 
@@ -448,11 +405,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: const Color(0xffF7F8FC),
-
         appBar: AppBar(
           backgroundColor: Colors.white,
           elevation: 0,
-
           leading: IconButton(
             icon: const Icon(
               Icons.arrow_back,
@@ -461,7 +416,6 @@ class _AlertsScreenState extends State<AlertsScreen> {
             onPressed: widget.onBack ??
                 () => Navigator.pop(context),
           ),
-
           title: const Text(
             'نظام إدارة الهويات',
             style: TextStyle(
@@ -470,16 +424,12 @@ class _AlertsScreenState extends State<AlertsScreen> {
               fontWeight: FontWeight.bold,
             ),
           ),
-
           centerTitle: true,
         ),
-
         body: RefreshIndicator(
           onRefresh: _loadDocuments,
-
           child: ListView(
             padding: const EdgeInsets.all(16),
-
             children: [
               Row(
                 children: [
@@ -488,9 +438,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                     color: Colors.amber.shade700,
                     size: 28,
                   ),
-
                   const SizedBox(width: 8),
-
                   const Text(
                     'التنبيهات والإشعارات',
                     style: TextStyle(
@@ -514,9 +462,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                       primaryBlue,
                     ),
                   ),
-
                   const SizedBox(width: 10),
-
                   Expanded(
                     child: summaryStatCard(
                       'منتهية الصلاحية',
@@ -540,9 +486,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                       Colors.orange,
                     ),
                   ),
-
                   const SizedBox(width: 10),
-
                   Expanded(
                     child: summaryStatCard(
                       'تحتاج متابعة',
@@ -556,68 +500,16 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
               const SizedBox(height: 18),
 
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-
-                child: Row(
-                  children: List.generate(
-                    tabs.length,
-                    (index) {
-                      final active = selectedTab == index;
-
-                      return Padding(
-                        padding: const EdgeInsets.only(left: 8),
-
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-
-                          onTap: () {
-                            setState(() {
-                              selectedTab = index;
-                            });
-                          },
-
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 9,
-                            ),
-
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? const Color(0xffEFF4FF)
-                                  : Colors.white,
-
-                              borderRadius: BorderRadius.circular(12),
-
-                              border: Border.all(
-                                color: active
-                                    ? primaryBlue
-                                    : Colors.grey.shade200,
-                              ),
-                            ),
-
-                            child: Text(
-                              tabs[index],
-
-                              style: TextStyle(
-                                color: active
-                                    ? primaryBlue
-                                    : Colors.grey.shade600,
-
-                                fontWeight: active
-                                    ? FontWeight.bold
-                                    : FontWeight.w600,
-
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+              // الفلاتر الموحدة: تملأ عرض الصفحة بالكامل
+              AppFilterBar(
+                filters: tabs,
+                selectedFilter: tabs[selectedTab],
+                onFilterChanged: (value) {
+                  setState(() {
+                    selectedTab = tabs.indexOf(value);
+                  });
+                },
+                height: 42,
               ),
 
               const SizedBox(height: 16),
@@ -629,10 +521,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
                     child: CircularProgressIndicator(),
                   ),
                 )
-
               else if (visibleAlerts.isEmpty)
                 _emptyState()
-
               else
                 ...visibleAlerts.map(
                   (item) => Padding(
@@ -646,6 +536,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
       ),
     );
   }
+
 
  Widget summaryStatCard(
   String title,
