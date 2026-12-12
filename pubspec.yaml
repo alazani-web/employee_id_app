@@ -86,6 +86,7 @@ dependencies:
   # Hijri / Umm Al-Qura Calendar
   # ==========================================
   hijri_core: ^1.1.0
+  window_manager: ^0.6.0
 
 
 dev_dependencies:

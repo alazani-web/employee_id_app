@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -10,6 +9,7 @@ import '../widgets/action_result_dialog.dart';
 import '../providers/alert_provider.dart';
 import '../services/notification_service.dart';
 import '../services/supabase_service.dart';
+import '../widgets/empty_state.dart';
 
 class DocumentsScreen extends StatefulWidget {
   const DocumentsScreen({super.key});
@@ -43,9 +43,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     "منتهي",
   ];
 
-  static const String _documentsStorageKey = 'employee_id_app_documents_v2';
-  static const String _documentTypesStorageKey = 'employee_id_app_document_types_v2';
-  static const String _documentLogsStorageKey = 'employee_id_app_document_logs_v2';
+  static const String _documentsStorageKey =
+      'employee_id_app_documents_v2';
+  static const String _documentTypesStorageKey =
+      'employee_id_app_document_types_v2';
+  static const String _documentLogsStorageKey =
+      'employee_id_app_document_logs_v2';
 
   @override
   void initState() {
@@ -117,8 +120,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       _ensureDocumentIds();
       setState(() {});
 
-      // بعد تحميل البيانات المحلية نحاول مزامنتها مع Supabase.
-      // في حال عدم تسجيل الدخول أو فشل الاتصال تبقى البيانات المحلية كما هي.
       unawaited(_syncDocumentsWithSupabase(onInitialLoad: true));
     } catch (_) {
       // إذا كانت البيانات القديمة غير صالحة، لا نوقف الشاشة.
@@ -128,11 +129,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   Future<void> _saveDocumentsAndRefreshAlerts() async {
     _ensureDocumentIds();
 
-    // الحفظ المحلي هو الأساس ولا يعتمد على الإشعارات أو الإنترنت.
     await _saveDocuments();
 
-    // على Chrome/Web قد لا تكون خدمة الإشعارات مهيأة؛ لا نسمح لهذا
-    // الخطأ بإيقاف عملية حفظ أو مزامنة الوثيقة مع Supabase.
     try {
       await NotificationService.instance.syncStoredData();
     } catch (e) {
@@ -147,9 +145,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       }
     }
 
-    // بعد نجاح الحفظ المحلي نرفع النسخة الحالية مباشرة إلى Supabase.
-    // لا نستخدم _syncDocumentsWithSupabase هنا لأنه قد يستبدل الوثيقة
-    // الجديدة بنسخة قديمة موجودة في السحابة.
     try {
       final service = SupabaseService.instance;
       final user = service.currentUser;
@@ -266,12 +261,15 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
-  Map<String, dynamic> _supabaseRowToDocument(Map<String, dynamic> row) {
+  Map<String, dynamic> _supabaseRowToDocument(
+    Map<String, dynamic> row,
+  ) {
     final type = row['document_type']?.toString() ?? 'أخرى';
     final expiry = row['expiry_date']?.toString();
 
     return {
-      'id': row['id']?.toString() ?? 'doc_${DateTime.now().microsecondsSinceEpoch}',
+      'id': row['id']?.toString() ??
+          'doc_${DateTime.now().microsecondsSinceEpoch}',
       'employee_id': row['employee_id']?.toString(),
       'type': type,
       'icon': _iconForDocumentType(type),
@@ -306,14 +304,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
       _ensureDocumentIds();
 
-      // أول اتصال: إذا كانت السحابة فارغة، ننقل البيانات المحلية إليها.
       if (remoteRows.isEmpty && _documents.isNotEmpty) {
         await _uploadAllDocumentsToSupabase(user.id);
         return;
       }
 
-      // عند وجود بيانات سحابية، تكون هي المصدر المركزي للأجهزة المرتبطة
-      // بالحساب، مع الاحتفاظ بالبيانات المحلية إذا لم تكن هناك بيانات سحابية.
       if (remoteRows.isNotEmpty) {
         final remoteDocuments = remoteRows
             .map(_supabaseRowToDocument)
@@ -322,15 +317,18 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 (document['number']?.toString() ?? '').trim().isNotEmpty)
             .toList();
 
-        // ندمج المحلي مع السحابي بدل حذف أي وثيقة محلية جديدة.
         final merged = <String, Map<String, dynamic>>{};
         for (final document in _documents) {
           final id = document['id']?.toString().trim() ?? '';
-          if (id.isNotEmpty) merged[id] = Map<String, dynamic>.from(document);
+          if (id.isNotEmpty) {
+            merged[id] = Map<String, dynamic>.from(document);
+          }
         }
         for (final document in remoteDocuments) {
           final id = document['id']?.toString().trim() ?? '';
-          if (id.isNotEmpty) merged[id] = Map<String, dynamic>.from(document);
+          if (id.isNotEmpty) {
+            merged[id] = Map<String, dynamic>.from(document);
+          }
         }
 
         if (mounted) {
@@ -349,7 +347,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_documentsStorageKey, jsonEncode(_documents));
 
-        // ارفع أي وثائق محلية كانت غير موجودة في السحابة.
         await _uploadAllDocumentsToSupabase(user.id);
 
         try {
@@ -369,7 +366,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         await _uploadAllDocumentsToSupabase(user.id);
       }
     } catch (_) {
-      // Supabase اختياري في هذه المرحلة؛ فشل الشبكة لا يمنع استخدام التطبيق محلياً.
+      // فشل الشبكة لا يمنع استخدام التطبيق محلياً.
     }
   }
 
@@ -462,8 +459,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         body: Column(
           children: [
             const SizedBox(height: 15),
-
-            // البحث
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
@@ -486,10 +481,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 ),
               ),
             ),
-
             const SizedBox(height: 15),
-
-            // الفلاتر
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -532,9 +524,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 }),
               ),
             ),
-
             const SizedBox(height: 15),
-
             Expanded(
               child: Container(
                 width: double.infinity,
@@ -566,7 +556,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   // ============================================================
-  // قائمة "اختر العملية" - في منتصف الشاشة مثل الموظفين
+  // قائمة "اختر العملية"
   // ============================================================
 
   void showDocumentActions(BuildContext context) {
@@ -629,7 +619,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-
                   _documentActionButton(
                     label: "إضافة وثيقة",
                     icon: Icons.description_outlined,
@@ -651,9 +640,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       showDocumentTypesDialog(context);
                     },
                   ),
-
                   const SizedBox(height: 14),
-
                   SizedBox(
                     width: double.infinity,
                     height: 42,
@@ -721,8 +708,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       ),
     );
   }
-
-  // ============================================================
+    // ============================================================
   // إضافة / تعديل وثيقة
   // ============================================================
 
@@ -803,7 +789,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           ],
                         ),
                         const SizedBox(height: 8),
-
                         _fieldLabel("نوع الوثيقة"),
                         const SizedBox(height: 6),
                         InkWell(
@@ -855,23 +840,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             ),
                           ),
                         ),
-
                         const SizedBox(height: 11),
                         _fieldLabel("اسم الوثيقة"),
                         const SizedBox(height: 6),
-                        _textControllerField(
-                          nameController,
-                          "اسم الوثيقة",
-                        ),
-
+                        _textControllerField(nameController, "اسم الوثيقة"),
                         const SizedBox(height: 11),
                         _fieldLabel("رقم الوثيقة"),
                         const SizedBox(height: 6),
-                        _textControllerField(
-                          numberController,
-                          "رقم الوثيقة",
-                        ),
-
+                        _textControllerField(numberController, "رقم الوثيقة"),
                         const SizedBox(height: 11),
                         _fieldLabel(
                           selectedType == 'السجل التجاري'
@@ -923,7 +899,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             ),
                           ),
                         ),
-
                         const SizedBox(height: 11),
                         _fieldLabel("ملاحظات"),
                         const SizedBox(height: 6),
@@ -954,7 +929,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             contentPadding: const EdgeInsets.all(12),
                           ),
                         ),
-
                         const SizedBox(height: 16),
                         Row(
                           children: [
@@ -1000,7 +974,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
                                     if (isEdit) {
                                       final oldNumber =
-                                          document!['number']?.toString() ?? '';
+                                          document!['number']?.toString() ??
+                                              '';
                                       setState(() {
                                         document['type'] = selectedType;
                                         document['icon'] = selectedIcon;
@@ -1027,10 +1002,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                         type: ActionResultType.success,
                                         title: 'تم تعديل الوثيقة بنجاح',
                                         name: name,
-                                        message: 'تم حفظ التعديلات وتحديث بيانات الوثيقة بنجاح.',
+                                        message:
+                                            'تم حفظ التعديلات وتحديث بيانات الوثيقة بنجاح.',
                                       );
                                     } else {
-                                      final newDocument = <String, dynamic>{
+                                      final newDocument =
+                                          <String, dynamic>{
                                         'type': selectedType,
                                         'icon': selectedIcon,
                                         'name': name,
@@ -1054,7 +1031,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                         type: ActionResultType.success,
                                         title: 'تمت إضافة الوثيقة بنجاح',
                                         name: name,
-                                        message: 'تم حفظ الوثيقة وإضافتها إلى القائمة بنجاح.',
+                                        message:
+                                            'تم حفظ الوثيقة وإضافتها إلى القائمة بنجاح.',
                                       );
                                     }
 
@@ -1099,7 +1077,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     notesController.dispose();
   }
 
-  // اختيار نوع الوثيقة داخل شاشة الإضافة
   Future<Map<String, String>?> _selectDocumentType(
     BuildContext parentContext,
     String currentType,
@@ -1240,7 +1217,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 builder: (context, setDialogState) {
                   return Column(
                     children: [
-                      // رأس ثابت: لا يختفي مهما طال محتوى القائمة.
                       Padding(
                         padding: const EdgeInsets.fromLTRB(18, 12, 12, 8),
                         child: Row(
@@ -1273,8 +1249,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                         thickness: 1,
                         color: Color(0xffF1F5F9),
                       ),
-
-                      // المحتوى فقط هو القابل للتمرير، لذلك يبقى زر الإغلاق ثابتًا.
                       Expanded(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
@@ -1384,8 +1358,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           ),
                         ),
                       ),
-
-                      // أزرار ثابتة في أسفل النافذة.
                       Container(
                         padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
                         decoration: const BoxDecoration(
@@ -1533,8 +1505,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       ),
     );
   }
-
-  // ============================================================
+    // ============================================================
   // إجراءات الوثيقة: السجل / تعديل / تجديد / حذف
   // ============================================================
 
@@ -1550,15 +1521,17 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Dialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 52, vertical: 30),
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 20,
+            ),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(14),
             ),
             backgroundColor: Colors.white,
             child: Container(
-              constraints: const BoxConstraints(maxWidth: 315),
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              constraints: const BoxConstraints(maxWidth: 250),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1567,52 +1540,51 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     children: [
                       CircleAvatar(
                         backgroundColor: const Color(0xffF3F4F6),
-                        radius: 15,
+                        radius: 12,
                         child: IconButton(
                           padding: EdgeInsets.zero,
                           icon: const Icon(
                             Icons.close,
-                            size: 17,
-                            color: const Color(0xff4B5563),
+                            size: 14,
+                            color: Color(0xff4B5563),
                           ),
                           onPressed: () => Navigator.pop(dialogContext),
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           color: const Color(0xffEFF6FF),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Icon(
                           Icons.edit_note,
                           color: Color(0xff2563EB),
-                          size: 18,
+                          size: 17,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 4),
                   const Text(
                     "إجراءات الوثيقة",
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold,
+                      color: Color(0xff111827),
                     ),
                   ),
-                  const SizedBox(height: 1),
+                  const SizedBox(height: 2),
                   Text(
                     document['name']?.toString() ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Color(0xff6B7280),
-                      fontSize: 11,
+                      fontSize: 10,
                     ),
                   ),
-                  const SizedBox(height: 10),
-
-                  // نفس ترتيب الموظفين: سجل / تعديل
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
@@ -1627,7 +1599,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: _actionButton(
                           label: "تعديل",
@@ -1642,10 +1614,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 8),
-
-                  // نفس ترتيب الموظفين: تجديد / حذف
+                  const SizedBox(height: 6),
                   Row(
                     children: [
                       Expanded(
@@ -1660,7 +1629,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           },
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: _actionButton(
                           label: "حذف",
@@ -1675,26 +1644,25 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
-                    height: 38,
+                    height: 30,
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(dialogContext),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF111827),
+                        backgroundColor: const Color(0xff111827),
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                       child: const Text(
                         "إغلاق",
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
-                          fontSize: 12,
+                          fontSize: 10,
                         ),
                       ),
                     ),
@@ -1717,28 +1685,28 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(9),
       child: Container(
-        height: 58,
+        height: 39,
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(9),
           border: Border.all(
             color: const Color(0xffE5E7EB),
           ),
         ),
-        child: Column(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: color, size: 19),
-            const SizedBox(height: 3),
+            Icon(icon, color: color, size: 15),
+            const SizedBox(width: 4),
             Text(
               label,
               style: TextStyle(
                 color: color == const Color(0xffDC2626)
                     ? const Color(0xffDC2626)
                     : Colors.black87,
-                fontSize: 12,
+                fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1906,7 +1874,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   // ============================================================
-  // التجديد - بنفس شكل الصورة المرفقة
+  // التجديد
   // ============================================================
 
   Future<void> _showRenewDocument(
@@ -1927,7 +1895,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
-            // لا نعيد حساب التاريخ إذا اختاره المستخدم يدويًا.
             if (!manualDate) {
               newDate = _calculateDocumentRenewal(
                 document['expiry']?.toString() ?? '',
@@ -2003,8 +1970,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           ),
                         ),
                         const SizedBox(height: 14),
-
-                        // تاريخ الانتهاء الحالي والجديد
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(12),
@@ -2039,7 +2004,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             ],
                           ),
                         ),
-
                         const SizedBox(height: 14),
                         Align(
                           alignment: Alignment.centerRight,
@@ -2055,7 +2019,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-
                         if (document['type']?.toString() == 'السجل التجاري')
                           Container(
                             width: double.infinity,
@@ -2158,7 +2121,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             ],
                           ),
                         ],
-
                         const SizedBox(height: 12),
                         Align(
                           alignment: Alignment.centerRight,
@@ -2243,7 +2205,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                             ),
                           ),
                         ),
-
                         const SizedBox(height: 14),
                         Row(
                           children: [
@@ -2269,13 +2230,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
                                     _addDocumentLog(
                                       number,
-                                      document['type']?.toString() == 'السجل التجاري'
+                                      document['type']?.toString() ==
+                                              'السجل التجاري'
                                           ? 'تم التأكيد السنوي لبيانات السجل التجاري حتى ${_displayDate(expiry)}'
                                           : manualDate
                                               ? 'تم تعديل تاريخ تجديد الوثيقة يدويًا إلى ${_displayDate(expiry)}'
                                               : 'تم تجديد الوثيقة لمدة $years '
-                                                '${years == 1 ? 'سنة' : 'سنوات'} '
-                                                'حتى ${_displayDate(expiry)}',
+                                                  '${years == 1 ? 'سنة' : 'سنوات'} '
+                                                  'حتى ${_displayDate(expiry)}',
                                     );
 
                                     await _saveDocumentsAndRefreshAlerts();
@@ -2287,11 +2249,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                     await ActionResultDialog.show(
                                       context,
                                       type: ActionResultType.success,
-                                      title: document['type']?.toString() == 'السجل التجاري'
+                                      title: document['type']?.toString() ==
+                                              'السجل التجاري'
                                           ? 'تم تحديث التأكيد السنوي بنجاح'
                                           : 'تم تجديد الوثيقة بنجاح',
                                       name: document['name']?.toString(),
-                                      message: document['type']?.toString() == 'السجل التجاري'
+                                      message: document['type']?.toString() ==
+                                              'السجل التجاري'
                                           ? 'تم حفظ موعد التأكيد السنوي الجديد بنجاح.'
                                           : 'تم حفظ تاريخ التجديد الجديد بنجاح.',
                                     );
@@ -2350,8 +2314,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       },
     );
   }
-
-  Widget _yearChoice({
+    Widget _yearChoice({
     required String label,
     required int value,
     required bool selected,
@@ -2418,7 +2381,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       start.day,
     );
 
-    // معالجة 29 فبراير إذا لم تكن السنة الجديدة كبيسة.
     if (target.month != start.month) {
       return '${target.year.toString().padLeft(4, '0')}-'
           '${start.month.toString().padLeft(2, '0')}-'
@@ -2429,7 +2391,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   // ============================================================
-  // حذف - نفس فكرة الموظفين والزيارات
+  // حذف
   // ============================================================
 
   Future<void> _confirmDeleteDocument(
@@ -2456,7 +2418,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     _documentLogs.remove(number);
     await _saveDocumentsAndRefreshAlerts();
 
-    // حذف السجل المقابل من Supabase بعد نجاح الحذف المحلي.
     if (documentId.isNotEmpty) {
       await _deleteDocumentFromSupabase({
         'id': documentId,
@@ -2474,8 +2435,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   // ============================================================
-  // قائمة الوثائق - بنفس ترتيب الصورة:
-  // اسم الوثيقة | رقم الوثيقة | الحالة
+  // قائمة الوثائق
   // ============================================================
 
   Widget _buildDocumentsList() {
@@ -2499,7 +2459,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       return true;
     }).toList();
 
-    // ترتيب الوثائق حسب المدة المتبقية: الأقرب انتهاءً أولاً.
     filtered.sort((a, b) {
       final daysA = _daysRemaining(a['expiry']?.toString());
       final daysB = _daysRemaining(b['expiry']?.toString());
@@ -2507,14 +2466,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     });
 
     if (filtered.isEmpty) {
-      return Center(
-        child: Text(
-          "لا توجد وثائق مسجلة",
-          style: TextStyle(
-            color: Colors.grey.shade400,
-            fontSize: 16,
-          ),
-        ),
+      return EmptyState(
+        icon: Icons.folder_open_outlined,
+        title: _documents.isEmpty
+            ? 'لا توجد وثائق محفوظة'
+            : 'لم يتم العثور على وثائق',
+        subtitle: _documents.isEmpty
+            ? 'اضغط + لإضافة وثيقة جديدة أو استيراد ملف'
+            : 'جرّب تغيير كلمات البحث أو الفلتر',
       );
     }
 
@@ -2547,9 +2506,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 "اسم الوثيقة",
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                color: Color(0xff6B7280),
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+                  color: Color(0xff6B7280),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -2589,152 +2548,158 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final statusColor = _statusColor(status);
     final statusBg = _statusBackground(status);
 
-    return InkWell(
-      // فتح صندوق الإجراءات بالضغط المطول فقط.
-      onTap: null,
-      onLongPress: () => _showDocumentActions(context, document),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 82),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(
-            bottom: BorderSide(
-              color: Color(0xffE5E7EB),
-              width: 0.8,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+
+      // الزر الأيمن للماوس في الكمبيوتر.
+      onSecondaryTap: () {
+        _showDocumentActions(context, document);
+      },
+
+      child: InkWell(
+        onTap: null,
+
+        // الضغط المطوّل في الجوال.
+        onLongPress: () {
+          _showDocumentActions(context, document);
+        },
+
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 82),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(
+              bottom: BorderSide(
+                color: Color(0xffE5E7EB),
+                width: 0.8,
+              ),
             ),
           ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // اسم الوثيقة - نفس محاذاة عنوان العمود تماماً (يمين)
-            Expanded(
-              flex: 4,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    // منطقة ثابتة العرض حتى تكون أسماء جميع الوثائق على
-                    // نفس المحور، بغض النظر عن طول اسم الوثيقة.
-                    SizedBox(
-                      width: 210,
-                      child: Row(
-                        textDirection: TextDirection.rtl,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              document['name']?.toString() ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.right,
-                              style: const TextStyle(
-                                color: Color(0xff111827),
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          SizedBox(
-                            width: 28,
-                            child: Text(
-                              document['icon']?.toString() ?? '📄',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 19),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    SizedBox(
-                      width: 210,
-                      child: Text(
-                        '${document['type']?.toString() == 'السجل التجاري' ? 'التأكيد السنوي' : 'الانتهاء'}: ${_displayDate(document['expiry']?.toString())}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                          color: Color(0xff6B7280),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // رقم الوثيقة - الوسط
-            Expanded(
-              flex: 3,
-              child: Align(
-                alignment: Alignment.center,
-                child: Text(
-                  document['number']?.toString().isNotEmpty == true
-                      ? document['number'].toString()
-                      : '-',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xff111827),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-
-            // الحالة - اليسار
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                flex: 4,
                 child: Align(
-                  alignment: Alignment.center,
+                  alignment: Alignment.centerRight,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                      SizedBox(
+                        width: 210,
+                        child: Row(
+                          textDirection: TextDirection.rtl,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                document['name']?.toString() ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.right,
+                                style: const TextStyle(
+                                  color: Color(0xff111827),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: 28,
+                              child: Text(
+                                document['icon']?.toString() ?? '📄',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 19),
+                              ),
+                            ),
+                          ],
                         ),
-                        decoration: BoxDecoration(
-                          color: statusBg,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      SizedBox(
+                        width: 210,
                         child: Text(
-                          status,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: statusColor,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
+                          '${document['type']?.toString() == 'السجل التجاري' ? 'التأكيد السنوي' : 'الانتهاء'}: ${_displayDate(document['expiry']?.toString())}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: const TextStyle(
+                            color: Color(0xff6B7280),
+                            fontSize: 11,
                           ),
                         ),
                       ),
-                      if (days >= 0) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          'متبقي $days يوم',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Color(0xff6B7280),
-                            fontSize: 9.5,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                flex: 3,
+                child: Align(
+                  alignment: Alignment.center,
+                  child: Text(
+                    document['number']?.toString().isNotEmpty == true
+                        ? document['number'].toString()
+                        : '-',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xff111827),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Align(
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                          child: Text(
+                            status,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: statusColor,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (days >= 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'متبقي $days يوم',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Color(0xff6B7280),
+                              fontSize: 9.5,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2797,11 +2762,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       final third = int.tryParse(parts[2]);
 
       if (first != null && second != null && third != null) {
-        // dd-MM-yyyy
         if (third > 1900) {
           return DateTime(third, second, first);
         }
-        // yyyy-MM-dd
         if (first > 1900) {
           return DateTime(first, second, third);
         }
@@ -3011,5 +2974,4 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       _messageEntry = null;
     }
   }
-
 }

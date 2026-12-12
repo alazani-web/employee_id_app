@@ -205,7 +205,6 @@ class _VisitsScreenState extends State<VisitsScreen> {
     );
   }
 
-
   Widget _buildSearch() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -280,7 +279,6 @@ class _VisitsScreenState extends State<VisitsScreen> {
       ),
     );
   }
-
 
   Widget _buildListHeader() {
     return Container(
@@ -382,7 +380,6 @@ class _VisitsScreenState extends State<VisitsScreen> {
     );
   }
 
-
   Widget _buildVisitRow(BuildContext context, Visit visit) {
     final status = _statusLabel(visit.expiryDate);
     final days = _daysRemaining(visit.expiryDate);
@@ -397,105 +394,156 @@ class _VisitsScreenState extends State<VisitsScreen> {
                 ? 'تنتهي اليوم'
                 : 'متبقي $days يوم';
 
-    return Material(
-      color: Colors.white,
-      child: InkWell(
-        onTap: null,
-        onLongPress: () => _showActions(context, visit),
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFE5E7EB))),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 1,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(15)),
-                          child: Text(status, style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.w500)),
-                        ),
-                      ),
-                      if (daysText.isNotEmpty) ...[
-                        const SizedBox(height: 5),
-                        Text(daysText, textAlign: TextAlign.left,
-                          style: const TextStyle(color: dark, fontSize: 9.5, fontWeight: FontWeight.w400)),
-                      ],
-                    ],
-                  ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+
+      // فتح صندوق الإجراءات بزر الفأرة الأيمن على الكمبيوتر.
+      onSecondaryTap: () {
+  _showActions(context, visit);
+},
+
+      // فتح صندوق الإجراءات بالضغط المطوّل على الشاشات اللمسية.
+      onLongPress: () => _showActions(context, visit),
+
+      child: Material(
+        color: Colors.white,
+        child: InkWell(
+          onTap: null,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 13,
+              ),
+              decoration: const BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(color: Color(0xFFE5E7EB)),
                 ),
-                Expanded(
-                  flex: 1,
-                  child: Column(
-                    children: [
-                      Text(visit.borderNumber.isEmpty ? '-' : visit.borderNumber,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                        style: const TextStyle(color: dark, fontSize: 12.5, fontWeight: FontWeight.w400)),
-                      const SizedBox(height: 4),
-                      const Text('رقم الحدود',
-                        style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 9, fontWeight: FontWeight.w400)),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: Directionality(
-                      textDirection: TextDirection.rtl,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Align(
-                            alignment: Alignment.centerRight,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 1,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusBg,
+                              borderRadius: BorderRadius.circular(15),
+                            ),
                             child: Text(
-                              visit.visitorName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.right,
-                              style: const TextStyle(
-                                color: dark,
-                                fontSize: 13.5,
+                              status,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontSize: 10,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              _displayDate(visit.expiryDate),
-                              textAlign: TextAlign.right,
-                              style: const TextStyle(
-                                color: Color(0xFF6B7280),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w400,
-                              ),
+                        ),
+                        if (daysText.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            daysText,
+                            textAlign: TextAlign.left,
+                            style: const TextStyle(
+                              color: dark,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w400,
                             ),
                           ),
                         ],
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    flex: 1,
+                    child: Column(
+                      children: [
+                        Text(
+                          visit.borderNumber.isEmpty
+                              ? '-'
+                              : visit.borderNumber,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: dark,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'رقم الحدود',
+                          style: TextStyle(
+                            color: Color(0xFF9CA3AF),
+                            fontSize: 9,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Directionality(
+                        textDirection: TextDirection.rtl,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                visit.visitorName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.right,
+                                style: const TextStyle(
+                                  color: dark,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                _displayDate(visit.expiryDate),
+                                textAlign: TextAlign.right,
+                                style: const TextStyle(
+                                  color: Color(0xFF6B7280),
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
-
 
   Future<void> _showOperations(BuildContext context) async {
     await showDialog<void>(
@@ -548,7 +596,6 @@ class _VisitsScreenState extends State<VisitsScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-
                     _operationListCard(
                       title: 'إضافة زيارة',
                       subtitle: 'إضافة زيارة عائلية جديدة',
@@ -561,7 +608,6 @@ class _VisitsScreenState extends State<VisitsScreen> {
                       },
                     ),
                     const SizedBox(height: 8),
-
                     _operationListCard(
                       title: 'استيراد زيارات',
                       subtitle: 'استيراد زيارات من ملف Excel أو CSV',
@@ -573,9 +619,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
                         _showImportDialog(context);
                       },
                     ),
-
                     const SizedBox(height: 12),
-
                     SizedBox(
                       width: double.infinity,
                       height: 42,
@@ -1063,9 +1107,15 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                 const arabic = '٠١٢٣٤٥٦٧٨٩';
                                 const western = '0123456789';
                                 for (int i = 0; i < arabic.length; i++) {
-                                  result = result.replaceAll(arabic[i], western[i]);
+                                  result = result.replaceAll(
+                                    arabic[i],
+                                    western[i],
+                                  );
                                 }
-                                return result.replaceAll(RegExp(r'[\s\-_/+,]+'), '');
+                                return result.replaceAll(
+                                  RegExp(r'[\s\-_/+,]+'),
+                                  '',
+                                );
                               }
 
                               String normalizeName(String value) {
@@ -1079,28 +1129,37 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                     .replaceAll('ة', 'ه');
                               }
 
-                              final passportKey = normalizeIdentifier(passportNumber);
+                              final passportKey =
+                                  normalizeIdentifier(passportNumber);
                               final visaKey = normalizeIdentifier(visaNumber);
-                              final borderKey = normalizeIdentifier(borderNumber);
+                              final borderKey =
+                                  normalizeIdentifier(borderNumber);
                               final nameKey = normalizeName(visitorName);
 
                               final duplicate = provider.visits.any((v) {
                                 final samePassport = passportKey.isNotEmpty &&
-                                    passportKey == normalizeIdentifier(v.passportNumber);
+                                    passportKey ==
+                                        normalizeIdentifier(v.passportNumber);
                                 final sameVisa = visaKey.isNotEmpty &&
-                                    visaKey == normalizeIdentifier(v.visaNumber);
+                                    visaKey ==
+                                        normalizeIdentifier(v.visaNumber);
                                 final sameBorder = borderKey.isNotEmpty &&
-                                    borderKey == normalizeIdentifier(v.borderNumber);
+                                    borderKey ==
+                                        normalizeIdentifier(v.borderNumber);
 
-                                final existingName = normalizeName(v.visitorName);
+                                final existingName =
+                                    normalizeName(v.visitorName);
                                 final noIdentifiersEntered =
                                     passportKey.isEmpty &&
                                     visaKey.isEmpty &&
                                     borderKey.isEmpty;
                                 final noExistingIdentifiers =
-                                    normalizeIdentifier(v.passportNumber).isEmpty &&
-                                    normalizeIdentifier(v.visaNumber).isEmpty &&
-                                    normalizeIdentifier(v.borderNumber).isEmpty;
+                                    normalizeIdentifier(v.passportNumber)
+                                            .isEmpty &&
+                                        normalizeIdentifier(v.visaNumber)
+                                            .isEmpty &&
+                                        normalizeIdentifier(v.borderNumber)
+                                            .isEmpty;
 
                                 return samePassport ||
                                     sameVisa ||
@@ -1137,7 +1196,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                       ),
                                       actions: [
                                         TextButton(
-                                          onPressed: () => Navigator.pop(noticeContext),
+                                          onPressed: () =>
+                                              Navigator.pop(noticeContext),
                                           child: const Text('حسنًا'),
                                         ),
                                       ],
@@ -1157,8 +1217,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                   visaNumber: visaNumber,
                                   borderNumber: borderNumber,
                                   expiryDate: expiry.text.trim(),
-                                  insuranceExpiryDate:
-                                      insurance.text.trim(),
+                                  insuranceExpiryDate: insurance.text.trim(),
                                   notes: notes.text.trim(),
                                   status: 'سارية',
                                 ),
@@ -1211,7 +1270,10 @@ class _VisitsScreenState extends State<VisitsScreen> {
         icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 19),
         label: Text(
           text,
-          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+          ),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
@@ -1264,7 +1326,6 @@ class _VisitsScreenState extends State<VisitsScreen> {
     );
   }
 
-
   Future<void> _showEditVisit(BuildContext context, Visit visit) async {
     final name = TextEditingController(text: visit.visitorName);
     final passport = TextEditingController(text: visit.passportNumber);
@@ -1293,11 +1354,11 @@ class _VisitsScreenState extends State<VisitsScreen> {
               ),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: 410,
-                  maxHeight: MediaQuery.sizeOf(dialogContext).height * .72,
+                  maxWidth: 390,
+                  maxHeight: MediaQuery.sizeOf(dialogContext).height * .88,
                 ),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  padding: const EdgeInsets.fromLTRB(13, 8, 13, 9),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1341,9 +1402,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
                       ),
                       const SizedBox(height: 8),
                       const Divider(height: 1),
-                      const SizedBox(height: 10),
-
-                      // معلومات الزائر — بحجم مضغوط حتى لا تكون نافذة التعديل كبيرة.
+                      const SizedBox(height: 6),
                       _sectionCompact(
                         title: 'معلومات الزائر',
                         icon: Icons.person_outline,
@@ -1351,16 +1410,26 @@ class _VisitsScreenState extends State<VisitsScreen> {
                         children: [
                           _fieldCompact('اسم الزائر', name),
                           const SizedBox(height: 7),
-                          _fieldCompact('رقم الجواز', passport, digitsOnly: true),
+                          _fieldCompact(
+                            'رقم الجواز',
+                            passport,
+                            digitsOnly: true,
+                          ),
                           const SizedBox(height: 7),
-                          _fieldCompact('رقم التأشيرة', visa, digitsOnly: true),
+                          _fieldCompact(
+                            'رقم التأشيرة',
+                            visa,
+                            digitsOnly: true,
+                          ),
                           const SizedBox(height: 7),
-                          _fieldCompact('رقم الحدود', border, digitsOnly: true),
+                          _fieldCompact(
+                            'رقم الحدود',
+                            border,
+                            digitsOnly: true,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 9),
-
-                      // التواريخ — نستخدم dialogContext نفسه عند فتح منتقي التاريخ.
                       _sectionCompact(
                         title: 'تواريخ الانتهاء',
                         icon: Icons.calendar_month_outlined,
@@ -1402,14 +1471,12 @@ class _VisitsScreenState extends State<VisitsScreen> {
                         ],
                       ),
                       const SizedBox(height: 9),
-
                       _fieldCompact(
                         'ملاحظات اختيارية...',
                         notes,
                         maxLines: 2,
                       ),
                       const SizedBox(height: 12),
-
                       Row(
                         children: [
                           Expanded(
@@ -1441,24 +1508,26 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                   return;
                                 }
 
-                                final expiryDate = _parseDateSafe(newExpiry);
-                                final insuranceDate = _parseDateSafe(newInsurance);
+                                final expiryDate =
+                                    _parseDateSafe(newExpiry);
+                                final insuranceDate =
+                                    _parseDateSafe(newInsurance);
 
-                                if (expiryDate == null || insuranceDate == null) {
+                                if (expiryDate == null ||
+                                    insuranceDate == null) {
                                   _showNotice(
                                     context,
                                     title: 'تاريخ غير صالح',
-                                    message: 'يرجى اختيار تاريخ الانتهاء من التقويم ثم المحاولة مرة أخرى.',
+                                    message:
+                                        'يرجى اختيار تاريخ الانتهاء من التقويم ثم المحاولة مرة أخرى.',
                                     type: _NoticeType.warning,
                                   );
                                   return;
                                 }
 
-                                // نحفظ التاريخ بصيغة موحدة حتى لا تسبب صيغة
-                                // التاريخ القادمة من التقويم مشكلة عند الحفظ
-                                // أو عند جدولة الإشعارات.
                                 final normalizedExpiry = _date(expiryDate);
-                                final normalizedInsurance = _date(insuranceDate);
+                                final normalizedInsurance =
+                                    _date(insuranceDate);
 
                                 try {
                                   final updated = visit.copyWith(
@@ -1467,7 +1536,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                     visaNumber: visa.text.trim(),
                                     borderNumber: border.text.trim(),
                                     expiryDate: normalizedExpiry,
-                                    insuranceExpiryDate: normalizedInsurance,
+                                    insuranceExpiryDate:
+                                        normalizedInsurance,
                                     notes: notes.text.trim(),
                                   );
 
@@ -1484,7 +1554,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                     type: ActionResultType.success,
                                     title: 'تم تعديل الزيارة بنجاح',
                                     name: updated.visitorName,
-                                    message: 'تم حفظ التعديلات وتحديث تاريخ الانتهاء بنجاح.',
+                                    message:
+                                        'تم حفظ التعديلات وتحديث تاريخ الانتهاء بنجاح.',
                                   );
                                 } catch (e, stackTrace) {
                                   debugPrint('VISIT EDIT ERROR: $e');
@@ -1494,7 +1565,8 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                   _showNotice(
                                     context,
                                     title: 'تعذر حفظ التعديل',
-                                    message: 'حدث خطأ أثناء حفظ بيانات الزيارة. يرجى المحاولة مرة أخرى.',
+                                    message:
+                                        'حدث خطأ أثناء حفظ بيانات الزيارة. يرجى المحاولة مرة أخرى.',
                                     type: _NoticeType.error,
                                   );
                                 }
@@ -1623,7 +1695,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
     IconData? icon,
   }) {
     return SizedBox(
-      height: 42,
+      height: 36,
       child: ElevatedButton.icon(
         onPressed: onPressed,
         icon: icon == null ? const SizedBox.shrink() : Icon(icon, size: 16),
@@ -1674,7 +1746,6 @@ class _VisitsScreenState extends State<VisitsScreen> {
     );
   }
 
-
   Widget _renewRow(String title, String value, Color valueColor) {
     return Row(
       children: [
@@ -1708,21 +1779,31 @@ class _VisitsScreenState extends State<VisitsScreen> {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Dialog(
-            insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 24,
+            ),
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(24),
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500, maxHeight: 620),
+              constraints: const BoxConstraints(
+                maxWidth: 500,
+                maxHeight: 620,
+              ),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
                 child: Column(
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.history, color: purple, size: 25),
+                        const Icon(
+                          Icons.history,
+                          color: purple,
+                          size: 25,
+                        ),
                         const SizedBox(width: 8),
                         const Expanded(
                           child: Text(
@@ -1756,12 +1837,15 @@ class _VisitsScreenState extends State<VisitsScreen> {
                           ? const Center(
                               child: Text(
                                 'لا يوجد سجل لهذه الزيارة حتى الآن.',
-                                style: TextStyle(color: Color(0xFF6B7280)),
+                                style: TextStyle(
+                                  color: Color(0xFF6B7280),
+                                ),
                               ),
                             )
                           : ListView.separated(
                               itemCount: logs.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 8),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 8),
                               itemBuilder: (_, index) {
                                 final log = logs[index];
                                 final isRenewal = log.contains('تجديد');
@@ -1771,6 +1855,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                     : isAdded
                                         ? purple
                                         : primaryBlue;
+
                                 return Container(
                                   width: double.infinity,
                                   padding: const EdgeInsets.all(13),
@@ -1782,14 +1867,16 @@ class _VisitsScreenState extends State<VisitsScreen> {
                                     ),
                                   ),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Container(
                                         width: 34,
                                         height: 34,
                                         decoration: BoxDecoration(
                                           color: accent.withValues(alpha: 0.10),
-                                          borderRadius: BorderRadius.circular(10),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
                                         ),
                                         child: Icon(
                                           isRenewal
@@ -1851,24 +1938,58 @@ class _VisitsScreenState extends State<VisitsScreen> {
   Future<void> _confirmDelete(BuildContext context, Visit visit) async {
     final confirmed = await showConfirmDeleteDialog(
       context,
-      title: 'تأكيد الحذف',
+      title: 'تأكيد حذف الزيارة',
       message:
-          'هل أنت متأكد من حذف زيارة ${visit.visitorName}؟\nلا يمكن التراجع عن هذا الإجراء.',
+          'هل أنت متأكد من حذف الزيارة التالية؟\n\n${visit.visitorName}\n\nلا يمكن التراجع عن هذا الإجراء.',
     );
 
     if (!confirmed || !context.mounted) return;
 
-    await context.read<VisitProvider>().removeVisit(visit.id);
+    try {
+      final provider = context.read<VisitProvider>();
 
-    if (!context.mounted) return;
-    _showNotice(
-      context,
-      title: 'تم حذف الزيارة',
-      message: 'تم حذف الزيارة من القائمة بنجاح.',
-      type: _NoticeType.success,
-    );
+      await provider.removeVisit(visit.id);
+
+      if (!context.mounted) return;
+
+      // لا نعرض رسالة النجاح إلا بعد التأكد من اختفاء الزيارة من القائمة.
+      final stillExists = provider.visits.any(
+        (item) => item.id == visit.id,
+      );
+
+      if (stillExists) {
+        await ActionResultDialog.show(
+          context,
+          type: ActionResultType.error,
+          title: 'تعذر حذف الزيارة',
+          name: visit.visitorName,
+          message: 'لم يتم حذف الزيارة من القائمة. يرجى المحاولة مرة أخرى.',
+        );
+        return;
+      }
+
+      await ActionResultDialog.show(
+        context,
+        type: ActionResultType.delete,
+        title: 'تم حذف الزيارة بنجاح',
+        name: visit.visitorName,
+        message: 'تم حذف الزيارة من قائمة الزيارات بنجاح.',
+      );
+    } catch (e, stackTrace) {
+      debugPrint('VISIT DELETE ERROR: $e');
+      debugPrint(stackTrace.toString());
+
+      if (!context.mounted) return;
+
+      await ActionResultDialog.show(
+        context,
+        type: ActionResultType.error,
+        title: 'تعذر حذف الزيارة',
+        name: visit.visitorName,
+        message: 'حدث خطأ أثناء حذف الزيارة. يرجى المحاولة مرة أخرى.',
+      );
+    }
   }
-
 
   Future<void> _showImportDialog(BuildContext context) async {
     await Navigator.of(context).push(
@@ -1946,9 +2067,13 @@ class _VisitsScreenState extends State<VisitsScreen> {
         throw Exception('تعذر إنشاء ملف Excel');
       }
 
-      final saved = await _saveExcelBytes(bytes, 'قالب_استيراد_الزيارات.xlsx');
+      final saved = await _saveExcelBytes(
+        bytes,
+        'قالب_استيراد_الزيارات.xlsx',
+      );
 
       if (!context.mounted || !saved) return;
+
       _showNotice(
         context,
         title: 'تم تحميل القالب',
@@ -1958,7 +2083,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
     } catch (e, stackTrace) {
       debugPrint('VISIT TEMPLATE ERROR: $e');
       debugPrint(stackTrace.toString());
+
       if (!context.mounted) return;
+
       _showNotice(
         context,
         title: 'تعذر تحميل القالب',
@@ -2028,14 +2155,23 @@ class _VisitsScreenState extends State<VisitsScreen> {
     );
   }
 
-  Future<VisitImportResult> _importVisits(BuildContext context, PlatformFile file, ImportProgressCallback onProgress) async {
+  Future<VisitImportResult> _importVisits(
+    BuildContext context,
+    PlatformFile file,
+    ImportProgressCallback onProgress,
+  ) async {
     try {
       final bytes = file.bytes;
       if (bytes == null || bytes.isEmpty) {
         throw Exception('لم يتمكن التطبيق من قراءة محتوى الملف.');
       }
 
-      onProgress(const ImportProgress(progress: .05, stage: 'قراءة الملف'));
+      onProgress(
+        const ImportProgress(
+          progress: .05,
+          stage: 'قراءة الملف',
+        ),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 450));
 
       final imported = <Visit>[];
@@ -2046,16 +2182,23 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
       void reportParsingProgress() {
         processedRows++;
-        final ratio = totalRows <= 0 ? 0.0 : (processedRows / totalRows).clamp(0.0, 1.0).toDouble();
-        if (processedRows == 1 || processedRows % 20 == 0 || processedRows == totalRows) {
-          onProgress(ImportProgress(
-            progress: 0.10 + (ratio * 0.48),
-            stage: 'تحليل البيانات',
-            processed: processedRows,
-            total: totalRows,
-            imported: imported.length,
-            skipped: invalidRows,
-          ));
+        final ratio = totalRows <= 0
+            ? 0.0
+            : (processedRows / totalRows).clamp(0.0, 1.0).toDouble();
+
+        if (processedRows == 1 ||
+            processedRows % 20 == 0 ||
+            processedRows == totalRows) {
+          onProgress(
+            ImportProgress(
+              progress: 0.10 + (ratio * 0.48),
+              stage: 'تحليل البيانات',
+              processed: processedRows,
+              total: totalRows,
+              imported: imported.length,
+              skipped: invalidRows,
+            ),
+          );
         }
       }
 
@@ -2070,6 +2213,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
         final name = columns.length > at('name', 0)
             ? columns[at('name', 0)].trim()
             : '';
+
         if (name.isEmpty) {
           invalidRows++;
           return;
@@ -2112,11 +2256,15 @@ class _VisitsScreenState extends State<VisitsScreen> {
             if (index >= row.length) return '';
             final cell = row[index];
             if (cell == null || cell.value == null) return '';
+
             final value = cell.value;
+
             if (value is excel_lib.TextCellValue) {
               return value.value.text?.trim() ?? '';
             }
-            if (value is excel_lib.IntCellValue) return value.value.toString();
+            if (value is excel_lib.IntCellValue) {
+              return value.value.toString();
+            }
             if (value is excel_lib.DoubleCellValue) {
               final n = value.value;
               return n == n.roundToDouble()
@@ -2137,41 +2285,69 @@ class _VisitsScreenState extends State<VisitsScreen> {
 
           final map = <String, int>{
             'name': _headerIndex(headerValues, [
-              'اسم الزائر', 'اسم الزائر الكامل', 'الاسم', 'visitor name', 'name'
+              'اسم الزائر',
+              'اسم الزائر الكامل',
+              'الاسم',
+              'visitor name',
+              'name',
             ]),
             'passport': _headerIndex(headerValues, [
-              'رقم الجواز', 'الجواز', 'passport number', 'passport no', 'passport'
+              'رقم الجواز',
+              'الجواز',
+              'passport number',
+              'passport no',
+              'passport',
             ]),
             'visa': _headerIndex(headerValues, [
-              'رقم التأشيرة', 'التأشيرة', 'visa number', 'visa'
+              'رقم التأشيرة',
+              'التأشيرة',
+              'visa number',
+              'visa',
             ]),
             'border': _headerIndex(headerValues, [
-              'رقم الحدود', 'الحدود', 'border number', 'border'
+              'رقم الحدود',
+              'الحدود',
+              'border number',
+              'border',
             ]),
             'expiry': _headerIndex(headerValues, [
-              'تاريخ انتهاء الزيارة', 'انتهاء الزيارة', 'تاريخ الزيارة',
-              'visit expiry date', 'visit expiry'
+              'تاريخ انتهاء الزيارة',
+              'انتهاء الزيارة',
+              'تاريخ الزيارة',
+              'visit expiry date',
+              'visit expiry',
             ]),
             'insurance': _headerIndex(headerValues, [
-              'تاريخ انتهاء التأمين', 'انتهاء التأمين', 'insurance expiry date',
-              'insurance expiry'
+              'تاريخ انتهاء التأمين',
+              'انتهاء التأمين',
+              'insurance expiry date',
+              'insurance expiry',
             ]),
             'notes': _headerIndex(headerValues, [
-              'ملاحظات', 'ملاحظات اختيارية', 'notes', 'note'
+              'ملاحظات',
+              'ملاحظات اختيارية',
+              'notes',
+              'note',
             ]),
           };
 
           final hasHeader = map.values.any((i) => i >= 0);
           final startRow = hasHeader ? 1 : 0;
-          totalRows += (sheet.maxRows - startRow).clamp(0, sheet.maxRows).toInt();
 
-          for (int rowIndex = startRow; rowIndex < sheet.maxRows; rowIndex++) {
+          totalRows +=
+              (sheet.maxRows - startRow).clamp(0, sheet.maxRows).toInt();
+
+          for (int rowIndex = startRow;
+              rowIndex < sheet.maxRows;
+              rowIndex++) {
             final row = sheet.rows[rowIndex];
             if (row.isEmpty) continue;
+
             final columns = List.generate(
               row.length,
               (i) => cellValue(row, i),
             );
+
             addRowFromColumns(
               columns,
               rowIndex + 1,
@@ -2182,6 +2358,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
                     }
                   : null,
             );
+
             reportParsingProgress();
           }
         }
@@ -2193,43 +2370,78 @@ class _VisitsScreenState extends State<VisitsScreen> {
             .toList();
 
         if (lines.isNotEmpty) {
-          final delimiter = lines.first.contains(';') &&
-                  !lines.first.contains(',')
-              ? ';'
-              : ',';
-          final first = _parseCsvLine(lines.first, delimiter: delimiter);
+          final delimiter =
+              lines.first.contains(';') && !lines.first.contains(',')
+                  ? ';'
+                  : ',';
+
+          final first = _parseCsvLine(
+            lines.first,
+            delimiter: delimiter,
+          );
+
           final map = <String, int>{
             'name': _headerIndex(first, [
-              'اسم الزائر', 'اسم الزائر الكامل', 'الاسم', 'visitor name', 'name'
+              'اسم الزائر',
+              'اسم الزائر الكامل',
+              'الاسم',
+              'visitor name',
+              'name',
             ]),
             'passport': _headerIndex(first, [
-              'رقم الجواز', 'الجواز', 'passport number', 'passport no', 'passport'
+              'رقم الجواز',
+              'الجواز',
+              'passport number',
+              'passport no',
+              'passport',
             ]),
             'visa': _headerIndex(first, [
-              'رقم التأشيرة', 'التأشيرة', 'visa number', 'visa'
+              'رقم التأشيرة',
+              'التأشيرة',
+              'visa number',
+              'visa',
             ]),
             'border': _headerIndex(first, [
-              'رقم الحدود', 'الحدود', 'border number', 'border'
+              'رقم الحدود',
+              'الحدود',
+              'border number',
+              'border',
             ]),
             'expiry': _headerIndex(first, [
-              'تاريخ انتهاء الزيارة', 'انتهاء الزيارة', 'visit expiry date',
-              'visit expiry'
+              'تاريخ انتهاء الزيارة',
+              'انتهاء الزيارة',
+              'visit expiry date',
+              'visit expiry',
             ]),
             'insurance': _headerIndex(first, [
-              'تاريخ انتهاء التأمين', 'انتهاء التأمين', 'insurance expiry date',
-              'insurance expiry'
+              'تاريخ انتهاء التأمين',
+              'انتهاء التأمين',
+              'insurance expiry date',
+              'insurance expiry',
             ]),
             'notes': _headerIndex(first, [
-              'ملاحظات', 'notes', 'note'
+              'ملاحظات',
+              'notes',
+              'note',
             ]),
           };
 
           final hasHeader = map.values.any((i) => i >= 0);
           final startRow = hasHeader ? 1 : 0;
-          totalRows += (lines.length - startRow).clamp(0, lines.length).toInt();
-          for (int rowIndex = startRow; rowIndex < lines.length; rowIndex++) {
-            final columns = _parseCsvLine(lines[rowIndex], delimiter: delimiter);
+
+          totalRows +=
+              (lines.length - startRow).clamp(0, lines.length).toInt();
+
+          for (int rowIndex = startRow;
+              rowIndex < lines.length;
+              rowIndex++) {
+            final columns = _parseCsvLine(
+              lines[rowIndex],
+              delimiter: delimiter,
+            );
+
             if (columns.isEmpty) continue;
+
             addRowFromColumns(
               columns,
               rowIndex + 1,
@@ -2240,19 +2452,22 @@ class _VisitsScreenState extends State<VisitsScreen> {
                     }
                   : null,
             );
+
             reportParsingProgress();
           }
         }
       }
 
-      onProgress(ImportProgress(
-        progress: .64,
-        stage: 'التحقق من التكرار',
-        processed: totalRows,
-        total: totalRows,
-        imported: imported.length,
-        skipped: invalidRows,
-      ));
+      onProgress(
+        ImportProgress(
+          progress: .64,
+          stage: 'التحقق من التكرار',
+          processed: totalRows,
+          total: totalRows,
+          imported: imported.length,
+          skipped: invalidRows,
+        ),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 650));
 
       if (imported.isEmpty) {
@@ -2260,28 +2475,33 @@ class _VisitsScreenState extends State<VisitsScreen> {
       }
 
       final provider = context.read<VisitProvider>();
-      onProgress(ImportProgress(
-        progress: .78,
-        stage: 'إضافة الزيارات',
-        processed: totalRows,
-        total: totalRows,
-        imported: 0,
-        skipped: invalidRows,
-      ));
+
+      onProgress(
+        ImportProgress(
+          progress: .78,
+          stage: 'إضافة الزيارات',
+          processed: totalRows,
+          total: totalRows,
+          imported: 0,
+          skipped: invalidRows,
+        ),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 550));
 
       final added = await provider.addVisitsBatch(imported);
       final duplicateCount = imported.length - added;
       final rejected = duplicateCount + invalidRows;
 
-      onProgress(ImportProgress(
-        progress: 1,
-        stage: 'اكتمل الاستيراد',
-        processed: totalRows,
-        total: totalRows,
-        imported: added,
-        skipped: rejected,
-      ));
+      onProgress(
+        ImportProgress(
+          progress: 1,
+          stage: 'اكتمل الاستيراد',
+          processed: totalRows,
+          total: totalRows,
+          imported: added,
+          skipped: rejected,
+        ),
+      );
       await Future<void>.delayed(const Duration(milliseconds: 900));
 
       return VisitImportResult(
@@ -2297,7 +2517,10 @@ class _VisitsScreenState extends State<VisitsScreen> {
     }
   }
 
-  List<String> _parseCsvLine(String line, {String delimiter = ","}) {
+  List<String> _parseCsvLine(
+    String line, {
+    String delimiter = ',',
+  }) {
     final result = <String>[];
     final buffer = StringBuffer();
     bool quoted = false;
@@ -2358,6 +2581,7 @@ class _VisitsScreenState extends State<VisitsScreen> {
                 : Icons.info_outline;
 
     late OverlayEntry entry;
+
     entry = OverlayEntry(
       builder: (overlayContext) => Positioned(
         top: 18,
@@ -2372,11 +2596,16 @@ class _VisitsScreenState extends State<VisitsScreen> {
                 textDirection: TextDirection.rtl,
                 child: Container(
                   constraints: const BoxConstraints(maxWidth: 520),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: accent.withValues(alpha: 0.12)),
+                    border: Border.all(
+                      color: accent.withValues(alpha: 0.12),
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: 0.12),
@@ -2394,18 +2623,38 @@ class _VisitsScreenState extends State<VisitsScreen> {
                           color: background,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(icon, color: accent, size: 22),
+                        child: Icon(
+                          icon,
+                          color: accent,
+                          size: 22,
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Text(title, textAlign: TextAlign.right,
-                              style: const TextStyle(color: dark, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            Text(
+                              title,
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(
+                                color: dark,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             const SizedBox(height: 2),
-                            Text(message, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Color(0xFF6B7280), fontSize: 10, height: 1.35)),
+                            Text(
+                              message,
+                              textAlign: TextAlign.right,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF6B7280),
+                                fontSize: 10,
+                                height: 1.35,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -2413,7 +2662,11 @@ class _VisitsScreenState extends State<VisitsScreen> {
                       IconButton(
                         visualDensity: VisualDensity.compact,
                         onPressed: () => entry.remove(),
-                        icon: const Icon(Icons.close, color: Color(0xFF9CA3AF), size: 18),
+                        icon: const Icon(
+                          Icons.close,
+                          color: Color(0xFF9CA3AF),
+                          size: 18,
+                        ),
                       ),
                     ],
                   ),
@@ -2426,9 +2679,9 @@ class _VisitsScreenState extends State<VisitsScreen> {
     );
 
     overlay.insert(entry);
+
     Future<void>.delayed(const Duration(seconds: 4), () {
       if (entry.mounted) entry.remove();
     });
   }
-
 }

@@ -1,78 +1,57 @@
+
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:window_manager/legacy.dart';
 
 import 'app.dart';
 import 'providers/employee_provider.dart';
 import 'providers/visit_provider.dart';
 import 'providers/alert_provider.dart';
 import 'services/notification_service.dart';
-import 'services/supabase_service.dart';
-import 'firebase_options.dart';
-import 'services/firebase_notification_service.dart';
+import 'services/windows_notification_task.dart' as windows_task;
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // ============================================================
-  // Firebase
-  // ============================================================
+  final isWindows =
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  // مهمة الإشعارات الخلفية
+  if (isWindows && args.contains('--notification-worker')) {
+    try {
+      await windowManager.ensureInitialized();
+      await windowManager.hide();
 
-  await FirebaseNotificationService.instance.initialize();
-
-  // ============================================================
-  // Supabase
-  // ============================================================
-
-  await Supabase.initialize(
-    url: 'https://ndlrmzpczioccwqxllhk.supabase.co',
-    publishableKey: 'sb_publishable_YwRw43XWUpiDzgLJ7Ogq3w_vPNOm-JQ',
-  );
-
-  // ============================================================
-  // Supabase Service
-  // ============================================================
-
-  // استرجاع هوية الاشتراك المحفوظة على الجهاز.
-  // لا ننشئ Anonymous User جديدًا عند كل تشغيل.
-  await SupabaseService.instance.initialize();
-
-  // ============================================================
-  // Notifications
-  // ============================================================
-
-  // تهيئة نظام الإشعارات قبل تشغيل التطبيق.
-  await NotificationService.instance.initialize();
-
-  // إعادة جدولة التنبيهات الموجودة في البيانات المحلية.
-  try {
-    await NotificationService.instance.syncStoredData();
-  } catch (_) {
-    // لا نمنع تشغيل التطبيق إذا تعذر نظام الإشعارات.
+      await NotificationService.instance.initialize();
+      await NotificationService.instance.runWindowsDailyNotificationCheck();
+    } catch (e, stackTrace) {
+      debugPrint('Windows notification worker failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      windows_task.exitWindowsWorkerProcess();
+    }
+    return;
   }
 
-  // ============================================================
-  // Application
-  // ============================================================
+  // تهيئة مدير النافذة فقط قبل تشغيل التطبيق
+  if (isWindows) {
+    await windowManager.ensureInitialized();
+  }
 
+  // تشغيل الواجهة مباشرة
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider<EmployeeProvider>(
           create: (_) => EmployeeProvider(),
         ),
-
         ChangeNotifierProvider<VisitProvider>(
           create: (_) => VisitProvider(),
         ),
-
         ChangeNotifierProvider<AlertProvider>(
           create: (context) => AlertProvider(
             context.read<EmployeeProvider>(),
@@ -83,6 +62,49 @@ Future<void> main() async {
       child: const MainApp(),
     ),
   );
+
+  // ضبط النافذة بعد بدء تشغيل الواجهة
+  if (isWindows) {
+    const windowOptions = WindowOptions(
+      size: Size(700, 850),
+      minimumSize: Size(700, 850),
+      maximumSize: Size(700, 850),
+      center: true,
+      title: 'نظام إدارة الهويات',
+    );
+
+    unawaited(
+      windowManager.waitUntilReadyToShow(
+        windowOptions,
+        () async {
+          await windowManager.show();
+          await windowManager.focus();
+        },
+      ),
+    );
+  }
+
+  // تهيئة الإشعارات والمزامنة بعد أول إطار للواجهة
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!kIsWeb) {
+      unawaited(_initializeNotifications(isWindows));
+    }
+  });
+}
+
+Future<void> _initializeNotifications(bool isWindows) async {
+  try {
+    await NotificationService.instance.initialize();
+
+    if (isWindows) {
+      await NotificationService.instance.configureWindowsDailyTask();
+      await NotificationService.instance.syncStoredData();
+      await NotificationService.instance.runWindowsDailyNotificationCheck();
+    }
+  } catch (e, stackTrace) {
+    debugPrint('Notification initialization failed: $e');
+    debugPrintStack(stackTrace: stackTrace);
+  }
 }
 
 class MainApp extends StatelessWidget {
@@ -93,10 +115,6 @@ class MainApp extends StatelessWidget {
     return MaterialApp(
       title: 'نظام إدارة الهويات',
       debugShowCheckedModeBanner: false,
-
-      // ============================================================
-      // اللغة والاتجاه
-      // ============================================================
 
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -111,40 +129,16 @@ class MainApp extends StatelessWidget {
 
       locale: const Locale('ar', 'SA'),
 
-      // ============================================================
-      // الثيم العام
-      // ============================================================
-
       theme: ThemeData(
-        useMaterial3: true,
         fontFamily: 'Cairo',
-
+        useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF1D4ED8),
           primary: const Color(0xFF1D4ED8),
         ),
-
-        // منع الـ Material من إضافة تأثيرات أو ألوان
-        // غير مطلوبة على الأزرار والبطاقات.
-        splashFactory: InkRipple.splashFactory,
-
-        visualDensity: VisualDensity.standard,
-
-        pageTransitionsTheme: PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android:
-                CupertinoPageTransitionsBuilder(),
-            TargetPlatform.iOS:
-                CupertinoPageTransitionsBuilder(),
-          },
-        ),
       ),
 
-      // ============================================================
-      // الصفحة الرئيسية
-      // ============================================================
-
-      home:  App(),
+      home: const App(),
     );
   }
 }

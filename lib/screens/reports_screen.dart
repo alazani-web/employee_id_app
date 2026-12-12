@@ -551,49 +551,76 @@ class _ReportsScreenState extends State<ReportsScreen> {
     ),
   );
 }
+  // بطاقة التقرير تتمدد بعرض المساحة المتاحة عند تغيير حجم النافذة.
   Widget _reportCard({required String title, required int count, required Widget child}) {
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xffE5E7EB)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-            child: Column(
-              textDirection: TextDirection.rtl,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xff111827))),
-                const SizedBox(height: 4),
-                Text('عدد النتائج: $count', style: const TextStyle(fontSize: 12, color: Color(0xff6B7280))),
-              ],
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xffE5E7EB)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+              child: Column(
+                textDirection: TextDirection.rtl,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xff111827),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'عدد النتائج: $count',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xff6B7280),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          child,
-        ],
+            child,
+          ],
+        ),
       ),
     );
   }
 
+  // الجدول يأخذ عرض البطاقة بالكامل، ويظل قابلاً للتمرير أفقيًا
+  // على النوافذ الصغيرة أو عند وجود أعمدة كثيرة.
   Widget _table({required List<DataColumn> columns, required List<DataRow> rows}) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: DataTable(
-        headingRowHeight: 44,
-        dataRowMinHeight: 46,
-        dataRowMaxHeight: 56,
-        horizontalMargin: 9,
-        columnSpacing: 22,
-        headingRowColor: WidgetStateProperty.all(const Color(0xffEFF6FF)),
-        columns: columns,
-        rows: rows,
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            child: DataTable(
+              headingRowHeight: 44,
+              dataRowMinHeight: 46,
+              dataRowMaxHeight: 56,
+              horizontalMargin: 12,
+              columnSpacing: 22,
+              headingRowColor: WidgetStateProperty.all(
+                const Color(0xffEFF6FF),
+              ),
+              columns: columns,
+              rows: rows,
+            ),
+          ),
+        );
+      },
     );
   }
 

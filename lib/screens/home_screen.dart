@@ -1,4 +1,4 @@
-import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,8 +9,6 @@ import 'package:provider/provider.dart';
 import '../providers/employee_provider.dart';
 import '../providers/visit_provider.dart';
 import '../providers/alert_provider.dart';
-import 'settings_screen.dart';
-import '../services/supabase_service.dart';
 
 class HomeScreen extends StatefulWidget {
   final ValueChanged<String>? onNavigate;
@@ -65,86 +63,17 @@ class _HomeScreenState extends State<HomeScreen> {
       'employee_id_app_documents_v2';
 
   int _documentCount = 0;
-  SubscriptionInfo? _subscriptionInfo;
-  TrialInfo? _trialInfo;
-  bool _subscriptionLoading = true;
-  Timer? _trialTimer;
 
   @override
   void initState() {
     super.initState();
     _loadDocumentCount();
-    _loadSubscriptionInfo();
-    _trialTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _refreshTrial(),
-    );
-  }
-
-  @override
-  void dispose() {
-    _trialTimer?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _refreshTrial() async {
-    try {
-      final info = await SupabaseService.instance.trialInfo;
-      if (!mounted) return;
-      setState(() {
-        _trialInfo = info;
-      });
-    } catch (_) {}
-  }
-
-  Future<void> _loadSubscriptionInfo() async {
-    try {
-      final info = await SupabaseService.instance.subscriptionInfo;
-      final trial = await SupabaseService.instance.trialInfo;
-      if (!mounted) return;
-      setState(() {
-        _subscriptionInfo = info;
-        _trialInfo = trial;
-        _subscriptionLoading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _subscriptionInfo = null;
-        _subscriptionLoading = false;
-      });
-    }
-  }
-
-  int get _trialRemainingDays {
-    final info = _trialInfo;
-    if (info == null) return 0;
-    final seconds = info.trialEnd.difference(DateTime.now()).inSeconds;
-    if (seconds <= 0) return 0;
-    return ((seconds + 86399) ~/ 86400).clamp(0, 7);
   }
 
   String _formatDate(DateTime date) {
     final d = date.day.toString().padLeft(2, '0');
     final m = date.month.toString().padLeft(2, '0');
     return '$d/$m/${date.year}';
-  }
-
-  String get _subscriptionSubtitle {
-    if (_subscriptionLoading) return 'جاري تحميل بيانات الاشتراك...';
-
-    final info = _subscriptionInfo;
-    if (info?.active == true) {
-      return 'الاشتراك مفعل\nالأيام المتبقية: ${info!.remainingDays} يوم';
-    }
-
-    final trial = _trialInfo;
-    final days = _trialRemainingDays;
-    if (trial != null && trial.active && days > 0) {
-      return 'التجربة المجانية مفعلة\nالمتبقي: $days ${days == 1 ? 'يوم' : 'أيام'}\nتنتهي: ${_formatDate(trial.trialEnd)}';
-    }
-
-    return 'التجربة المجانية: انتهت\nفعّل اشتراكًا للاستمرار';
   }
 
   Future<void> _loadDocumentCount() async {
@@ -195,23 +124,20 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.all(10),
           child: Column(
             children: [
+              // رأس لوحة التحكم
               Container(
                 height: 68,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Column(
-                      mainAxisAlignment:
-                          MainAxisAlignment.center,
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'لوحة التحكم الرئيسية',
@@ -235,12 +161,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
                         color: const Color(0xffEFF4FF),
-                        borderRadius:
-                            BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                       child: Column(
-                        mainAxisAlignment:
-                            MainAxisAlignment.center,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           const Text(
                             'اليوم',
@@ -274,10 +198,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
               const SizedBox(height: 8),
 
+              // الإحصائيات
               GridView.count(
                 shrinkWrap: true,
-                physics:
-                    const NeverScrollableScrollPhysics(),
+                physics: const NeverScrollableScrollPhysics(),
                 crossAxisCount: 2,
                 crossAxisSpacing: 8,
                 mainAxisSpacing: 8,
@@ -331,24 +255,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
               const SizedBox(height: 12),
 
-              if (!widget.isAdmin) ...[
-                SubscriptionCard(
-                  subscriptionInfo: _subscriptionInfo,
-                  trialInfo: _trialInfo,
-                  remainingDays: _trialRemainingDays,
-                  subtitle: _subscriptionSubtitle,
-                  onTap: () {
-                    widget.onNavigate?.call('activation');
-                  },
-                ),
-                const SizedBox(height: 12),
-              ],
-
+              // النسخ الاحتياطي
               InfoCard(
                 title: 'النسخ الاحتياطي',
                 icon: 'assets/icons/database.svg',
-                subtitle:
-                    'آخر نسخة احتياطية\nلا توجد نسخة محفوظة',
+                subtitle: 'آخر نسخة احتياطية\nلا توجد نسخة محفوظة',
                 button: 'إنشاء نسخة احتياطية',
                 onTap: () {
                   widget.onNavigate?.call('backup');
@@ -361,6 +272,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+
+// ============================================================
+// بطاقة الإحصائيات
+// ============================================================
 
 class StatCard extends StatelessWidget {
   final String title;
@@ -387,21 +302,17 @@ class StatCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: Container(
         height: 50,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
-          mainAxisAlignment:
-              MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Column(
-              mainAxisAlignment:
-                  MainAxisAlignment.center,
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
@@ -421,7 +332,6 @@ class StatCard extends StatelessWidget {
                 ),
               ],
             ),
-
             Container(
               padding: const EdgeInsets.all(5),
               decoration: const BoxDecoration(
@@ -444,6 +354,10 @@ class StatCard extends StatelessWidget {
     );
   }
 }
+
+// ============================================================
+// بطاقة معلومات
+// ============================================================
 
 class InfoCard extends StatelessWidget {
   final String title;
@@ -474,9 +388,14 @@ class InfoCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              SvgPicture.asset(icon, width: 24, height: 24),
+              SvgPicture.asset(
+                icon,
+                width: 24,
+                height: 24,
+              ),
               const SizedBox(width: 10),
-              Text(title,
+              Text(
+                title,
                 style: const TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.bold,
@@ -484,15 +403,20 @@ class InfoCard extends StatelessWidget {
               ),
             ],
           ),
+
           const SizedBox(height: 10),
-          Text(subtitle,
+
+          Text(
+            subtitle,
             textAlign: TextAlign.right,
             style: const TextStyle(
               color: Color(0xff7A8495),
               fontSize: 12,
             ),
           ),
+
           const SizedBox(height: 12),
+
           ElevatedButton(
             onPressed: onTap,
             style: ElevatedButton.styleFrom(
@@ -502,7 +426,8 @@ class InfoCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            child: Text(button,
+            child: Text(
+              button,
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
@@ -514,105 +439,3 @@ class InfoCard extends StatelessWidget {
     );
   }
 }
-
-class SubscriptionCard extends StatelessWidget {
-  final SubscriptionInfo? subscriptionInfo;
-  final TrialInfo? trialInfo;
-  final int remainingDays;
-  final String subtitle;
-  final VoidCallback? onTap;
-
-  const SubscriptionCard({
-    super.key,
-    required this.subscriptionInfo,
-    required this.trialInfo,
-    required this.remainingDays,
-    required this.subtitle,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final active = subscriptionInfo?.active == true;
-    final trial = !active && trialInfo != null && trialInfo!.active && remainingDays > 0;
-
-    final color = active
-        ? const Color(0xff2864D7)
-        : trial
-            ? const Color(0xff16A34A)
-            : const Color(0xffDC2626);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: color.withValues(alpha: .25)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 18,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Icon(
-                active ? Icons.verified_rounded : Icons.workspace_premium_rounded,
-                size: 34,
-                color: color,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  active ? 'الاشتراك مفعل' : trial ? 'التجربة المجانية' : 'انتهت التجربة',
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            subtitle,
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 13,
-              height: 1.8,
-              color: Color(0xff475569),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: ElevatedButton(
-              onPressed: onTap,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: color,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: Text(
-                active ? 'إدارة الاشتراك' : 'تفعيل الاشتراك الآن',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-

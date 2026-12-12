@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 class ActionSheetItem {
@@ -35,39 +36,38 @@ class ActionSheet {
         textDirection: TextDirection.rtl,
         child: Dialog(
           insetPadding: const EdgeInsets.symmetric(
-            horizontal: 52,
-            vertical: 20,
+            horizontal: 40,
+            vertical: 16,
           ),
           backgroundColor: Colors.white,
           surfaceTintColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(14),
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(
-              maxWidth: 270,
+              maxWidth: 245,
               minWidth: 0,
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(9, 9, 9, 8),
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 7),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // العنوان في المنتصف مثل التصميم المطلوب.
                   Text(
                     title,
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 16,
+                      fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: Color(0xFF111827),
                       height: 1.2,
                     ),
                   ),
                   if (subtitle != null && subtitle.trim().isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     Text(
                       subtitle,
                       textAlign: TextAlign.center,
@@ -81,7 +81,7 @@ class ActionSheet {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
@@ -91,38 +91,41 @@ class ActionSheet {
                       crossAxisCount: 2,
                       crossAxisSpacing: 6,
                       mainAxisSpacing: 6,
-                      mainAxisExtent: 44,
+                      mainAxisExtent: 40,
                     ),
                     itemBuilder: (_, index) {
                       final action = actions[index];
+
                       return Material(
                         color: action.backgroundColor,
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(8),
                         child: InkWell(
                           onTap: () {
                             Navigator.of(dialogContext).pop();
                             Future.microtask(action.onTap);
                           },
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(8),
                           child: Center(
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
                                   action.icon,
-                                  size: 15,
+                                  size: 14,
                                   color: action.iconColor,
                                 ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  action.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: action.iconColor,
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    action.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: action.iconColor,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -132,24 +135,25 @@ class ActionSheet {
                       );
                     },
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 7),
                   SizedBox(
                     width: double.infinity,
-                    height: 36,
+                    height: 32,
                     child: TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      onPressed: () =>
+                          Navigator.of(dialogContext).pop(),
                       style: TextButton.styleFrom(
                         backgroundColor: const Color(0xFF334155),
                         foregroundColor: Colors.white,
                         padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                       ),
                       child: Text(
                         closeLabel,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),

@@ -1,3 +1,6 @@
+
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -28,8 +31,8 @@ class ActionResultDialog extends StatefulWidget {
       context: context,
       barrierDismissible: true,
       barrierLabel: 'إغلاق',
-      barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 320),
+      barrierColor: Colors.black45,
+      transitionDuration: const Duration(milliseconds: 250),
       pageBuilder: (_, __, ___) => ActionResultDialog(
         type: type,
         title: title,
@@ -37,11 +40,15 @@ class ActionResultDialog extends StatefulWidget {
         message: message,
       ),
       transitionBuilder: (_, animation, __, child) {
-        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutBack);
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+        );
+
         return FadeTransition(
           opacity: animation,
           child: ScaleTransition(
-            scale: Tween<double>(begin: .82, end: 1).animate(curved),
+            scale: Tween<double>(begin: .88, end: 1).animate(curved),
             child: child,
           ),
         );
@@ -49,17 +56,44 @@ class ActionResultDialog extends StatefulWidget {
     );
   }
 
-  Color get mainColor => type == ActionResultType.delete || type == ActionResultType.error
-      ? const Color(0xffE5252A)
-      : type == ActionResultType.info
-          ? const Color(0xff2864D7)
-          : const Color(0xff16A34A);
+  // اللون الأساسي للرمز والنص.
+  Color get mainColor {
+    switch (type) {
+      case ActionResultType.delete:
+      case ActionResultType.error:
+        return const Color(0xffE5252A);
+      case ActionResultType.info:
+        return const Color(0xff2864D7);
+      case ActionResultType.success:
+        return const Color(0xff218B0D);
+    }
+  }
 
-  Color get lightColor => type == ActionResultType.delete || type == ActionResultType.error
-      ? const Color(0xffffe1e1)
-      : type == ActionResultType.info
-          ? const Color(0xffEAF1FF)
-          : const Color(0xffDDFBE8);
+  // لون خلفية شارة الحالة.
+  Color get lightColor {
+    switch (type) {
+      case ActionResultType.delete:
+      case ActionResultType.error:
+        return const Color(0xffffeeee);
+      case ActionResultType.info:
+        return const Color(0xffEAF1FF);
+      case ActionResultType.success:
+        return const Color(0xffE7F9EE);
+    }
+  }
+
+  // لون حدود الدائرة.
+  Color get circleBorderColor {
+    switch (type) {
+      case ActionResultType.delete:
+      case ActionResultType.error:
+        return const Color(0xffF0AAAA);
+      case ActionResultType.info:
+        return const Color(0xffA9C4F3);
+      case ActionResultType.success:
+        return const Color(0xffB5D99B);
+    }
+  }
 
   @override
   State<ActionResultDialog> createState() => _ActionResultDialogState();
@@ -72,9 +106,10 @@ class _ActionResultDialogState extends State<ActionResultDialog>
   @override
   void initState() {
     super.initState();
+
     _checkController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 650),
+      duration: const Duration(milliseconds: 550),
     )..forward();
   }
 
@@ -84,62 +119,153 @@ class _ActionResultDialogState extends State<ActionResultDialog>
     super.dispose();
   }
 
+  String get _statusText {
+    switch (widget.type) {
+      case ActionResultType.delete:
+        return 'تم الحذف بنجاح';
+      case ActionResultType.error:
+        return 'تعذر إكمال العملية';
+      case ActionResultType.info:
+        return 'يرجى مراجعة التفاصيل';
+      case ActionResultType.success:
+        return 'تمت العملية بنجاح';
+    }
+  }
+
+  IconData get _icon {
+    switch (widget.type) {
+      case ActionResultType.delete:
+        return LucideIcons.trash2;
+      case ActionResultType.error:
+        return LucideIcons.circleAlert;
+      case ActionResultType.info:
+        return LucideIcons.info;
+      case ActionResultType.success:
+        return LucideIcons.check;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDelete = widget.type == ActionResultType.delete;
-    final isError = widget.type == ActionResultType.error;
-    final isInfo = widget.type == ActionResultType.info;
+    final screen = MediaQuery.sizeOf(context);
+
+    final dialogWidth = math.min(280.0, screen.width - 32);
+    final dialogHeight = math.min(245.0, screen.height - 48);
 
     return Material(
       type: MaterialType.transparency,
       child: SafeArea(
         child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 390),
+          child: SizedBox(
+            width: dialogWidth,
+            height: dialogHeight,
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 13,
+              ),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(28),
-                boxShadow: const [BoxShadow(blurRadius: 35, offset: Offset(0, 16), color: Color(0x33000000))],
+                borderRadius: BorderRadius.circular(21),
+                border: Border.all(
+                  color: const Color(0xffE9EDF4),
+                  width: 1,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    blurRadius: 24,
+                    offset: Offset(0, 8),
+                    color: Color(0x26000000),
+                  ),
+                ],
               ),
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _iconCircle(isDelete, isError, isInfo),
-                  const SizedBox(height: 22),
-                  Text(widget.title, textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xff172033), fontSize: 21, fontWeight: FontWeight.w800)),
-                  if (widget.name != null && widget.name!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(widget.name!, textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xff526078), fontSize: 15, fontWeight: FontWeight.w600)),
-                  ],
-                  const SizedBox(height: 8),
-                  Text(widget.message, textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xff7A8495), fontSize: 12.5, height: 1.5)),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                    decoration: BoxDecoration(color: widget.lightColor, borderRadius: BorderRadius.circular(12)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      AnimatedBuilder(
-                        animation: _checkController,
-                        builder: (_, __) => SizedBox(
-                          width: 19, height: 19,
-                          child: CustomPaint(painter: _CheckPainter(
-                            progress: _checkController.value,
-                            color: widget.mainColor,
-                            showCheck: !isInfo && !isError,
-                            icon: isDelete ? LucideIcons.trash2 : isInfo ? LucideIcons.info : LucideIcons.circleAlert,
-                          )),
-                        ),
+                  _iconCircle(),
+
+                  const SizedBox(height: 9),
+
+                  // عنوان العملية.
+                  Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xff172033),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+
+                  // اسم الموظف أو الزائر.
+                  if (widget.name != null &&
+                      widget.name!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      widget.name!,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xff526078),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(width: 7),
-                      Text(isDelete ? 'تم حفظ عملية الحذف بنجاح' : 'تم حفظ العملية بنجاح',
-                        style: TextStyle(color: widget.mainColor, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                    ]),
+                    ),
+                  ],
+
+                  const SizedBox(height: 8),
+
+                  // تفاصيل العملية.
+                  Text(
+                    widget.message,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xff7A8495),
+                      fontSize: 11,
+                      height: 1.4,
+                    ),
+                  ),
+
+                  const SizedBox(height: 9),
+
+                  // شارة حالة العملية.
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: widget.lightColor,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _icon,
+                          color: widget.mainColor,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            _statusText,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: widget.mainColor,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -150,24 +276,46 @@ class _ActionResultDialogState extends State<ActionResultDialog>
     );
   }
 
-  Widget _iconCircle(bool isDelete, bool isError, bool isInfo) {
+  // الدائرة الشفافة ذات الحدود الملونة.
+  Widget _iconCircle() {
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: .65, end: 1), duration: const Duration(milliseconds: 500), curve: Curves.easeOutBack,
-      builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+      tween: Tween(begin: .7, end: 1),
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOutBack,
+      builder: (_, scale, child) {
+        return Transform.scale(
+          scale: scale,
+          child: child,
+        );
+      },
       child: Container(
-        width: 92, height: 92,
-        decoration: BoxDecoration(color: widget.lightColor, shape: BoxShape.circle),
-        alignment: Alignment.center,
-        child: Container(
-          width: 72, height: 72,
-          decoration: BoxDecoration(color: widget.mainColor, shape: BoxShape.circle),
-          child: (isDelete || isError || isInfo)
-              ? Icon(isDelete ? LucideIcons.trash2 : isInfo ? LucideIcons.info : LucideIcons.circleAlert, color: Colors.white, size: 30)
-              : AnimatedBuilder(
-                  animation: _checkController,
-                  builder: (_, __) => CustomPaint(painter: _CheckPainter(progress: _checkController.value, color: Colors.white)),
-                ),
+        width: 58,
+        height: 58,
+        decoration: BoxDecoration(
+          color: Colors.transparent,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: widget.circleBorderColor,
+            width: 2,
+          ),
         ),
+        alignment: Alignment.center,
+        child: widget.type == ActionResultType.success
+            ? AnimatedBuilder(
+                animation: _checkController,
+                builder: (_, __) => CustomPaint(
+                  size: const Size(29, 29),
+                  painter: _CheckPainter(
+                    progress: _checkController.value,
+                    color: widget.mainColor,
+                  ),
+                ),
+              )
+            : Icon(
+                _icon,
+                color: widget.mainColor,
+                size: 23,
+              ),
       ),
     );
   }
@@ -176,20 +324,40 @@ class _ActionResultDialogState extends State<ActionResultDialog>
 class _CheckPainter extends CustomPainter {
   final double progress;
   final Color color;
-  final bool showCheck;
-  final IconData? icon;
 
-  const _CheckPainter({required this.progress, required this.color, this.showCheck = true, this.icon});
+  const _CheckPainter({
+    required this.progress,
+    required this.color,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!showCheck) return;
-    final paint = Paint()..color = color..strokeWidth = 4.2..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round..style = PaintingStyle.stroke;
-    final path = Path()..moveTo(size.width * .22, size.height * .52)..lineTo(size.width * .43, size.height * .70)..lineTo(size.width * .78, size.height * .30);
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 3.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    final path = Path()
+      ..moveTo(size.width * .18, size.height * .52)
+      ..lineTo(size.width * .42, size.height * .73)
+      ..lineTo(size.width * .82, size.height * .27);
+
     final metric = path.computeMetrics().first;
-    canvas.drawPath(metric.extractPath(0, metric.length * progress.clamp(0, 1)), paint);
+
+    canvas.drawPath(
+      metric.extractPath(
+        0,
+        metric.length * progress.clamp(0, 1),
+      ),
+      paint,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _CheckPainter oldDelegate) => oldDelegate.progress != progress || oldDelegate.color != color;
+  bool shouldRepaint(covariant _CheckPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.color != color;
+  }
 }
