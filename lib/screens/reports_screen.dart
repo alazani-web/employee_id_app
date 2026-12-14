@@ -1,3 +1,4 @@
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -25,10 +26,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
   static const Color primaryBlue = Color(0xff2563EB);
   static const Color pageBackground = Color(0xffF7F8FC);
 
-  int selectedTab = 0; // 0 الموظفين - 1 الزيارات - 2 التجديدات
+  int selectedTab = 0;
   int _documentCount = 0;
 
-  final List<String> tabs = const ['الموظفين', 'الزيارات', 'التجديدات'];
+  final List<String> tabs = const [
+    'الموظفين',
+    'الزيارات',
+    'التجديدات',
+  ];
+
   final List<IconData> tabIcons = const [
     LucideIcons.users,
     LucideIcons.plane,
@@ -45,6 +51,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString('employee_id_app_documents_v2');
+
       if (raw == null || raw.isEmpty) {
         if (mounted) setState(() => _documentCount = 0);
         return;
@@ -52,6 +59,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
       final decoded = jsonDecode(raw);
       final count = decoded is List ? decoded.length : 0;
+
       if (mounted) setState(() => _documentCount = count);
     } catch (_) {
       if (mounted) setState(() => _documentCount = 0);
@@ -61,11 +69,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
   DateTime? _parseDate(dynamic value) {
     if (value == null) return null;
 
-    // Firestore Timestamp أو أي كائن يملك toDate().
     try {
       final dynamic converted = value.toDate();
       if (converted is DateTime) {
-        return DateTime(converted.year, converted.month, converted.day);
+        return DateTime(
+          converted.year,
+          converted.month,
+          converted.day,
+        );
       }
     } catch (_) {}
 
@@ -76,36 +87,54 @@ class _ReportsScreenState extends State<ReportsScreen> {
     var text = value.toString().trim();
     if (text.isEmpty) return null;
 
-    // إزالة الوقت والأقواس والعلامات غير الضرورية.
     text = text.replaceAll('T', ' ').split(' ').first.trim();
     text = text.replaceAll('\\', '/').replaceAll('.', '/');
     text = text.replaceAll(RegExp(r'[^0-9/\-]'), '');
 
     // yyyy-MM-dd أو yyyy/MM/dd
-    final ymd = RegExp(r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$').firstMatch(text);
+    final ymd = RegExp(
+      r'^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$',
+    ).firstMatch(text);
+
     if (ymd != null) {
       final y = int.parse(ymd.group(1)!);
       final m = int.parse(ymd.group(2)!);
       final d = int.parse(ymd.group(3)!);
+
       if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+
       final date = DateTime(y, m, d);
-      if (date.year != y || date.month != m || date.day != d) return null;
+
+      if (date.year != y || date.month != m || date.day != d) {
+        return null;
+      }
+
       return date;
     }
 
     // dd-MM-yyyy أو dd/MM/yyyy
-    final dmy = RegExp(r'^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$').firstMatch(text);
+    final dmy = RegExp(
+      r'^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$',
+    ).firstMatch(text);
+
     if (dmy != null) {
       final d = int.parse(dmy.group(1)!);
       final m = int.parse(dmy.group(2)!);
       final y = int.parse(dmy.group(3)!);
+
       if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+
       final date = DateTime(y, m, d);
-      if (date.year != y || date.month != m || date.day != d) return null;
+
+      if (date.year != y || date.month != m || date.day != d) {
+        return null;
+      }
+
       return date;
     }
 
     final parsed = DateTime.tryParse(value.toString().trim());
+
     if (parsed != null) {
       return DateTime(parsed.year, parsed.month, parsed.day);
     }
@@ -116,20 +145,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int? _daysRemaining(dynamic value) {
     final date = _parseDate(value);
     if (date == null) return null;
+
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final target = DateTime(date.year, date.month, date.day);
+
     return target.difference(today).inDays;
   }
 
   String _formatDate(dynamic value) {
     final date = _parseDate(value);
     if (date == null) return '-';
-    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+    return '${date.day.toString().padLeft(2, '0')}/'
+        '${date.month.toString().padLeft(2, '0')}/'
+        '${date.year}';
   }
 
   String _status(dynamic expiry, dynamic storedStatus) {
     final days = _daysRemaining(expiry);
+
     if (days != null) {
       if (days < 0) return 'منتهية';
       if (days <= 30) return 'تنتهي قريباً';
@@ -143,6 +178,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   int _renewalCount(dynamic item) {
     try {
       final logs = item.logs;
+
       if (logs is Iterable) {
         return logs
             .map((e) => e.toString())
@@ -150,34 +186,48 @@ class _ReportsScreenState extends State<ReportsScreen> {
             .length;
       }
     } catch (_) {}
+
     return 0;
   }
 
   String _daysText(dynamic expiry) {
     final days = _daysRemaining(expiry);
+
     if (days == null) return '-';
     if (days < 0) return 'منتهية ${days.abs()} يوم';
+
     return '$days يوم';
   }
 
-  // نقرأ رقم التأشيرة من أكثر من اسم محتمل في موديل الزيارات.
   String _visitVisaNumber(dynamic visit) {
     try {
       final value = visit.visaNumber;
-      if (value != null && value.toString().trim().isNotEmpty) return value.toString().trim();
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString().trim();
+      }
     } catch (_) {}
+
     try {
       final value = visit.visaNo;
-      if (value != null && value.toString().trim().isNotEmpty) return value.toString().trim();
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString().trim();
+      }
     } catch (_) {}
+
     try {
       final value = visit.visa;
-      if (value != null && value.toString().trim().isNotEmpty) return value.toString().trim();
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString().trim();
+      }
     } catch (_) {}
+
     try {
       final value = visit.visaNumberValue;
-      if (value != null && value.toString().trim().isNotEmpty) return value.toString().trim();
+      if (value != null && value.toString().trim().isNotEmpty) {
+        return value.toString().trim();
+      }
     } catch (_) {}
+
     return '-';
   }
 
@@ -185,7 +235,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     final employees = context.watch<EmployeeProvider>().employees;
     final visits = context.watch<VisitProvider>().visits;
-    final renewalCount = employees.fold<int>(0, (sum, e) => sum + _renewalCount(e)) +
+
+    final renewalCount =
+        employees.fold<int>(0, (sum, e) => sum + _renewalCount(e)) +
         visits.fold<int>(0, (sum, v) => sum + _renewalCount(v));
 
     final reportCount = selectedTab == 0
@@ -254,13 +306,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     Text(
                       'التقارير',
                       textAlign: TextAlign.right,
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xff111827)),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xff111827),
+                      ),
                     ),
                     SizedBox(height: 4),
                     Text(
                       'تصدير ومراجعة تقارير الموظفين والزيارات والتجديدات',
                       textAlign: TextAlign.right,
-                      style: TextStyle(fontSize: 11, height: 1.3, color: Color(0xff6B7280)),
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.3,
+                        color: Color(0xff6B7280),
+                      ),
                     ),
                   ],
                 ),
@@ -273,7 +333,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   color: const Color(0xffEFF6FF),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(LucideIcons.fileText, color: primaryBlue, size: 20),
+                child: const Icon(
+                  LucideIcons.fileText,
+                  color: primaryBlue,
+                  size: 20,
+                ),
               ),
             ],
           ),
@@ -327,9 +391,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               color: Colors.transparent,
               child: _NoDataReportToast(
                 onClose: () {
-                  if (entry.mounted) {
-                    entry.remove();
-                  }
+                  if (entry.mounted) entry.remove();
                 },
               ),
             ),
@@ -341,9 +403,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     overlay.insert(entry);
 
     Future.delayed(const Duration(seconds: 3), () {
-      if (entry.mounted) {
-        entry.remove();
-      }
+      if (entry.mounted) entry.remove();
     });
   }
 
@@ -365,6 +425,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             _showNoDataReportMessage();
             return;
           }
+
           await onPressed();
         },
         child: Container(
@@ -372,16 +433,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
           decoration: BoxDecoration(
             color: background,
             borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: border),
           ),
           child: Row(
             textDirection: TextDirection.rtl,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 18,
-                color: foreground,
-              ),
+              Icon(icon, size: 18, color: foreground),
               const SizedBox(width: 7),
               Text(
                 label,
@@ -402,9 +460,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Row(
       children: List.generate(tabs.length, (index) {
         final active = selectedTab == index;
+
         return Expanded(
           child: Padding(
-            padding: EdgeInsets.only(left: index == tabs.length - 1 ? 0 : 7),
+            padding: EdgeInsets.only(
+              left: index == tabs.length - 1 ? 0 : 7,
+            ),
             child: InkWell(
               borderRadius: BorderRadius.circular(24),
               onTap: () => setState(() => selectedTab = index),
@@ -413,18 +474,30 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 decoration: BoxDecoration(
                   color: active ? primaryBlue : Colors.white,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: active ? primaryBlue : const Color(0xffE5E7EB)),
+                  border: Border.all(
+                    color: active
+                        ? primaryBlue
+                        : const Color(0xffE5E7EB),
+                  ),
                 ),
                 child: Row(
                   textDirection: TextDirection.ltr,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(tabIcons[index], size: 19, color: active ? Colors.white : const Color(0xff4B5563)),
+                    Icon(
+                      tabIcons[index],
+                      size: 19,
+                      color: active
+                          ? Colors.white
+                          : const Color(0xff4B5563),
+                    ),
                     const SizedBox(width: 7),
                     Text(
                       tabs[index],
                       style: TextStyle(
-                        color: active ? Colors.white : const Color(0xff4B5563),
+                        color: active
+                            ? Colors.white
+                            : const Color(0xff4B5563),
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
@@ -449,17 +522,49 @@ class _ReportsScreenState extends State<ReportsScreen> {
       children: [
         Row(
           children: [
-            Expanded(child: _statCard('الموظفين', '$employeeCount', LucideIcons.users, const Color(0xff2563EB), const Color(0xffEFF6FF))),
+            Expanded(
+              child: _statCard(
+                'الموظفين',
+                '$employeeCount',
+                LucideIcons.users,
+                const Color(0xff2563EB),
+                const Color(0xffEFF6FF),
+              ),
+            ),
             const SizedBox(width: 8),
-            Expanded(child: _statCard('الزيارات', '$visitCount', LucideIcons.plane, const Color(0xff16A34A), const Color(0xffF0FDF4))),
+            Expanded(
+              child: _statCard(
+                'الزيارات',
+                '$visitCount',
+                LucideIcons.plane,
+                const Color(0xff16A34A),
+                const Color(0xffF0FDF4),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 8),
         Row(
           children: [
-            Expanded(child: _statCard('الوثائق', '$documentCount', LucideIcons.folderOpen, const Color(0xffEA580C), const Color(0xffFFF7ED))),
+            Expanded(
+              child: _statCard(
+                'الوثائق',
+                '$documentCount',
+                LucideIcons.folderOpen,
+                const Color(0xffEA580C),
+                const Color(0xffFFF7ED),
+              ),
+            ),
             const SizedBox(width: 8),
-            Expanded(child: _statCard('نتائج التقرير', '$reportCount', LucideIcons.fileText, const Color(0xff7C3AED), const Color(0xffF5F3FF))),
+            Expanded(
+              child: _statCard(
+                'نتائج التقرير',
+                '$reportCount',
+                LucideIcons.fileText,
+                const Color(0xff7C3AED),
+                const Color(0xffF5F3FF),
+              ),
+            ),
           ],
         ),
       ],
@@ -467,92 +572,83 @@ class _ReportsScreenState extends State<ReportsScreen> {
   }
 
   Widget _statCard(
-  String title,
-  String value,
-  IconData icon,
-  Color color,
-  Color background,
-) {
-  return Container(
-    height: 55,
-    padding: const EdgeInsets.symmetric(
-      horizontal: 10,
-      vertical: 8,
-    ),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(
-        color: const Color(0xffE5E7EB),
+    String title,
+    String value,
+    IconData icon,
+    Color color,
+    Color background,
+  ) {
+    return Container(
+      height: 55,
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 8,
       ),
-    ),
-        child: Row(
-      // مهم: الأيقونة يسار والنص يمين
-      textDirection: TextDirection.ltr,
-      children: [
-        // الأيقونة في اليسار
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xffE5E7EB)),
+      ),
+      child: Row(
+        textDirection: TextDirection.ltr,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: color, size: 18),
           ),
-          child: Icon(
-            icon,
-            color: color,
-            size: 18,
-          ),
-        ),
-
-        const SizedBox(width: 8),
-
-        // الاسم والرقم في اليمين
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    height: 1.1,
-                    color: Color(0xff6B7280),
-                    fontWeight: FontWeight.w600,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.right,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      height: 1.1,
+                      color: Color(0xff6B7280),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-
-              const SizedBox(height: 2),
-
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  value,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontSize: 22,
-                    height: 1,
-                    color: color,
-                    fontWeight: FontWeight.w800,
+                const SizedBox(height: 2),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontSize: 22,
+                      height: 1,
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
-}
-  // بطاقة التقرير تتمدد بعرض المساحة المتاحة عند تغيير حجم النافذة.
-  Widget _reportCard({required String title, required int count, required Widget child}) {
+        ],
+      ),
+    );
+  }
+
+  Widget _reportCard({
+    required String title,
+    required int count,
+    required Widget child,
+  }) {
     return SizedBox(
       width: double.infinity,
       child: Container(
@@ -597,15 +693,18 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  // الجدول يأخذ عرض البطاقة بالكامل، ويظل قابلاً للتمرير أفقيًا
-  // على النوافذ الصغيرة أو عند وجود أعمدة كثيرة.
-  Widget _table({required List<DataColumn> columns, required List<DataRow> rows}) {
+  Widget _table({
+    required List<DataColumn> columns,
+    required List<DataRow> rows,
+  }) {
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: constraints.maxWidth),
+            constraints: BoxConstraints(
+              minWidth: constraints.maxWidth,
+            ),
             child: DataTable(
               headingRowHeight: 44,
               dataRowMinHeight: 46,
@@ -626,7 +725,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Text _headerText(String text) => Text(
         text,
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
       );
 
   Text _cellText(dynamic value) => Text(
@@ -652,6 +754,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         rows: employees.map<DataRow>((employee) {
           final days = _daysRemaining(employee.expiryDate);
           final status = _status(employee.expiryDate, employee.status);
+
           return DataRow(cells: [
             DataCell(_cellText(employee.name)),
             DataCell(_cellText(employee.idNumber)),
@@ -686,6 +789,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         rows: visits.map<DataRow>((visit) {
           final visitDays = _daysRemaining(visit.expiryDate);
           final status = _status(visit.expiryDate, visit.status);
+
           return DataRow(cells: [
             DataCell(_cellText(visit.visitorName)),
             DataCell(_cellText(_visitVisaNumber(visit))),
@@ -702,11 +806,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  Widget _buildRenewalsReport(List<dynamic> employees, List<dynamic> visits) {
+  Widget _buildRenewalsReport(
+    List<dynamic> employees,
+    List<dynamic> visits,
+  ) {
     final rows = <Map<String, dynamic>>[];
 
     for (final employee in employees) {
       final count = _renewalCount(employee);
+
       if (count > 0) {
         rows.add({
           'section': 'الموظفين',
@@ -722,6 +830,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     for (final visit in visits) {
       final count = _renewalCount(visit);
+
       if (count > 0) {
         rows.add({
           'section': 'الزيارات',
@@ -752,6 +861,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         ],
         rows: rows.map<DataRow>((row) {
           final days = _daysRemaining(row['date']);
+
           return DataRow(cells: [
             DataCell(_cellText(row['section'])),
             DataCell(_cellText(row['name'])),
@@ -774,9 +884,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
         padding: const EdgeInsets.symmetric(vertical: 40),
         child: Column(
           children: [
-            Icon(LucideIcons.fileText, size: 44, color: Colors.grey.shade300),
+            Icon(
+              LucideIcons.fileText,
+              size: 44,
+              color: Colors.grey.shade300,
+            ),
             const SizedBox(height: 10),
-            Text('لا توجد بيانات للعرض في التقرير', style: TextStyle(fontSize: 14, color: Colors.grey.shade500)),
+            Text(
+              'لا توجد بيانات للعرض في التقرير',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey.shade500,
+              ),
+            ),
           ],
         ),
       ),
@@ -786,6 +906,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget _statusChip(String status, int? days) {
     Color bg;
     Color fg;
+
     if (days != null && days < 0) {
       bg = const Color(0xffFEE2E2);
       fg = const Color(0xffDC2626);
@@ -798,9 +919,22 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
-      child: Text(status, style: TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.w700)),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 4,
+      ),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Text(
+        status,
+        style: TextStyle(
+          color: fg,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 
@@ -810,7 +944,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     if (selectedTab == 0) {
       return [
-        ['اسم الموظف', 'رقم الهوية', 'تاريخ انتهاء الهوية', 'الحالة', 'الأيام المتبقية', 'عدد التجديدات'],
+        [
+          'اسم الموظف',
+          'رقم الهوية',
+          'تاريخ انتهاء الهوية',
+          'الحالة',
+          'الأيام المتبقية',
+          'عدد التجديدات',
+        ],
         ...employees.map((e) => [
               e.name?.toString() ?? '-',
               e.idNumber?.toString() ?? '-',
@@ -850,11 +991,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
     }
 
     final rows = <List<String>>[
-      ['القسم', 'الاسم', 'الرقم', 'تاريخ الانتهاء', 'التأمين', 'الحالة', 'عدد التجديدات'],
+      [
+        'القسم',
+        'الاسم',
+        'الرقم',
+        'تاريخ الانتهاء',
+        'التأمين',
+        'الحالة',
+        'عدد التجديدات',
+      ],
     ];
 
     for (final e in employees) {
       final count = _renewalCount(e);
+
       if (count > 0) {
         rows.add([
           'الموظفين',
@@ -870,6 +1020,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     for (final v in visits) {
       final count = _renewalCount(v);
+
       if (count > 0) {
         rows.add([
           'الزيارات',
@@ -886,20 +1037,123 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return rows;
   }
 
-  void _downloadWebFile(Uint8List bytes, String fileName, String mimeType) {
+  void _downloadWebFile(
+    Uint8List bytes,
+    String fileName,
+    String mimeType,
+  ) {
     final blob = html.Blob(<dynamic>[bytes], mimeType);
     final url = html.Url.createObjectUrlFromBlob(blob);
+
     final anchor = html.AnchorElement(href: url)
       ..setAttribute('download', fileName)
       ..style.display = 'none';
+
     html.document.body?.append(anchor);
     anchor.click();
     anchor.remove();
+
     html.Url.revokeObjectUrl(url);
+  }
+
+  // نافذة نجاح التصدير في منتصف الشاشة.
+  Future<void> _showExportSuccessMessage(String format) async {
+    if (!mounted) return;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black54,
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Dialog(
+            backgroundColor: Colors.white,
+            elevation: 12,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 390),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 66,
+                      height: 66,
+                      decoration: BoxDecoration(
+                        color: const Color(0xffECFDF5),
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: const Icon(
+                        LucideIcons.circleCheck,
+                        color: Color(0xff16A34A),
+                        size: 36,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text(
+                      'تم التصدير بنجاح',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Color(0xff111827),
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    Text(
+                      'تم إنشاء تقرير $format بنجاح، '
+                      'وأصبح الملف جاهزًا للاستخدام.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xff6B7280),
+                        fontSize: 13,
+                        height: 1.7,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(dialogContext).pop();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryBlue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'حسنًا',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _exportExcel() async {
     final rows = _currentExportRows();
+
     if (rows.length <= 1) {
       if (!mounted) return;
       _showNoDataReportMessage();
@@ -909,13 +1163,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
     try {
       final workbook = excel_lib.Excel.createExcel();
       final sheet = workbook['التقرير'];
+
       sheet.isRTL = true;
 
       for (final row in rows) {
-        sheet.appendRow(row.map((value) => excel_lib.TextCellValue(value)).toList());
+        sheet.appendRow(
+          row.map((value) => excel_lib.TextCellValue(value)).toList(),
+        );
       }
 
       final bytes = workbook.save();
+
       if (bytes == null || bytes.isEmpty) {
         throw Exception('تعذر إنشاء ملف Excel');
       }
@@ -927,139 +1185,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
       );
 
       if (!mounted) return;
-      _showExportSuccessMessage('Excel');
+
+      await _showExportSuccessMessage('Excel');
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر تصدير Excel: $e')),
+        SnackBar(
+          content: Text('تعذر تصدير Excel: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
 
-  void _showExportSuccessMessage(String format) {
-    if (!mounted) return;
-
-    final overlay = Overlay.of(context);
-    late OverlayEntry entry;
-
-    entry = OverlayEntry(
-      builder: (overlayContext) {
-        return Positioned(
-          right: 16,
-          top: 96,
-          child: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Material(
-              color: Colors.transparent,
-              child: TweenAnimationBuilder<double>(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                tween: Tween(begin: 0.0, end: 1.0),
-                builder: (context, value, child) {
-                  return Opacity(
-                    opacity: value,
-                    child: Transform.translate(
-                      offset: Offset(0, -8 * (1 - value)),
-                      child: child,
-                    ),
-                  );
-                },
-                child: Container(
-                  width: 350,
-                  constraints: const BoxConstraints(maxWidth: 350),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFD1FAE5)),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x22000000),
-                        blurRadius: 20,
-                        offset: Offset(0, 8),
-                      ),
-                    ],
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFECFDF5),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          LucideIcons.circleCheck,
-                          color: Color(0xFF16A34A),
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text(
-                              'تم التصدير بنجاح',
-                              textAlign: TextAlign.right,
-                              style: TextStyle(
-                                color: Color(0xFF111827),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'تم تجهيز تقرير $format للتنزيل بنجاح',
-                              textAlign: TextAlign.right,
-                              style: const TextStyle(
-                                color: Color(0xFF6B7280),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () {
-                            if (entry.mounted) entry.remove();
-                          },
-                          borderRadius: BorderRadius.circular(20),
-                          child: const Padding(
-                            padding: EdgeInsets.all(7),
-                            child: Icon(
-                              LucideIcons.x,
-                              color: Color(0xFF6B7280),
-                              size: 19,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-
-    overlay.insert(entry);
-
-    Future.delayed(const Duration(seconds: 3), () {
-      if (entry.mounted) entry.remove();
-    });
-  }
-
   Future<void> _exportPdf() async {
     final rows = _currentExportRows();
+
     if (rows.length <= 1) {
       if (!mounted) return;
       _showNoDataReportMessage();
@@ -1088,7 +1230,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
               margin: const pw.EdgeInsets.only(bottom: 12),
               child: pw.Text(
                 'نظام إدارة الهويات - تقرير ${tabs[selectedTab]}',
-                style: pw.TextStyle(font: arabicBold, fontSize: 16),
+                style: pw.TextStyle(
+                  font: arabicBold,
+                  fontSize: 16,
+                ),
               ),
             ),
           ),
@@ -1096,10 +1241,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
             pw.Directionality(
               textDirection: pw.TextDirection.rtl,
               child: pw.Table.fromTextArray(
-                headers: rows.isNotEmpty ? rows.first : <String>[],
-                data: rows.length > 1 ? rows.skip(1).toList() : <List<String>>[],
-                headerStyle: pw.TextStyle(font: arabicBold, fontSize: 8),
-                cellStyle: pw.TextStyle(font: arabicFont, fontSize: 7.5),
+                headers: rows.first,
+                data: rows.skip(1).toList(),
+                headerStyle: pw.TextStyle(
+                  font: arabicBold,
+                  fontSize: 8,
+                ),
+                cellStyle: pw.TextStyle(
+                  font: arabicFont,
+                  fontSize: 7.5,
+                ),
                 headerDecoration: const pw.BoxDecoration(
                   color: PdfColor.fromInt(0xFFEFF6FF),
                 ),
@@ -1109,7 +1260,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   color: PdfColors.grey300,
                   width: 0.5,
                 ),
-                cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                cellPadding: const pw.EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 4,
+                ),
               ),
             ),
           ],
@@ -1117,6 +1271,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
       );
 
       final bytes = await pdf.save();
+
+      if (bytes.isEmpty) {
+        throw Exception('تعذر إنشاء ملف PDF');
+      }
+
       _downloadWebFile(
         Uint8List.fromList(bytes),
         'تقرير_${tabs[selectedTab]}.pdf',
@@ -1124,11 +1283,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
       );
 
       if (!mounted) return;
-      _showExportSuccessMessage('PDF');
+
+      await _showExportSuccessMessage('PDF');
     } catch (e) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تعذر تصدير PDF: $e')),
+        SnackBar(
+          content: Text('تعذر تصدير PDF: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
@@ -1137,7 +1301,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
 class _NoDataReportToast extends StatelessWidget {
   final VoidCallback onClose;
 
-  const _NoDataReportToast({required this.onClose});
+  const _NoDataReportToast({
+    required this.onClose,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1169,7 +1335,10 @@ class _NoDataReportToast extends StatelessWidget {
             ),
           ],
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
         child: Directionality(
           textDirection: TextDirection.rtl,
           child: Row(
