@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -285,8 +284,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
     );
   }
-
-  Widget _buildHeaderCard({required int reportCount}) {
+    Widget _buildHeaderCard({required int reportCount}) {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
       decoration: BoxDecoration(
@@ -374,37 +372,138 @@ class _ReportsScreenState extends State<ReportsScreen> {
     );
   }
 
-  void _showNoDataReportMessage() {
+  // نافذة موحدة لجميع رسائل التصدير.
+  Future<void> _showReportMessage({
+    required String title,
+    required String message,
+    required IconData icon,
+    required Color color,
+    required Color background,
+    String buttonText = 'حسنًا',
+  }) async {
     if (!mounted) return;
 
-    final overlay = Overlay.of(context);
-    late OverlayEntry entry;
-
-    entry = OverlayEntry(
-      builder: (overlayContext) {
-        return Positioned(
-          right: 16,
-          top: 96,
-          child: Directionality(
-            textDirection: TextDirection.rtl,
-            child: Material(
-              color: Colors.transparent,
-              child: _NoDataReportToast(
-                onClose: () {
-                  if (entry.mounted) entry.remove();
-                },
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black54,
+      builder: (dialogContext) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Dialog(
+            backgroundColor: Colors.white,
+            elevation: 12,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 370),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 62,
+                      height: 62,
+                      decoration: BoxDecoration(
+                        color: background,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Icon(
+                        icon,
+                        color: color,
+                        size: 34,
+                      ),
+                    ),
+                    const SizedBox(height: 15),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xff111827),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Color(0xff6B7280),
+                        fontSize: 13,
+                        height: 1.6,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 43,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(dialogContext).pop();
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primaryBlue,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        child: Text(
+                          buttonText,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         );
       },
     );
+  }
 
-    overlay.insert(entry);
+  Future<void> _showNoDataReportMessage() {
+    return _showReportMessage(
+      title: 'لا توجد بيانات للتصدير',
+      message: 'لا توجد بيانات متاحة في هذا التقرير حاليًا.',
+      icon: LucideIcons.fileWarning,
+      color: const Color(0xffD97706),
+      background: const Color(0xffFFFBEB),
+    );
+  }
 
-    Future.delayed(const Duration(seconds: 3), () {
-      if (entry.mounted) entry.remove();
-    });
+  Future<void> _showExportSuccessMessage(String format) {
+    return _showReportMessage(
+      title: 'تم التصدير بنجاح',
+      message: 'تم إنشاء تقرير $format بنجاح، وأصبح الملف جاهزًا للاستخدام.',
+      icon: LucideIcons.circleCheck,
+      color: const Color(0xff16A34A),
+      background: const Color(0xffECFDF5),
+    );
+  }
+
+  Future<void> _showExportErrorMessage(
+    String format,
+    Object error,
+  ) {
+    return _showReportMessage(
+      title: 'تعذر تصدير التقرير',
+      message: 'حدث خطأ أثناء تصدير ملف $format.\n$error',
+      icon: LucideIcons.circleX,
+      color: const Color(0xffDC2626),
+      background: const Color(0xffFEF2F2),
+    );
   }
 
   Widget _exportButton({
@@ -422,7 +521,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         borderRadius: BorderRadius.circular(11),
         onTap: () async {
           if (!hasData) {
-            _showNoDataReportMessage();
+            await _showNoDataReportMessage();
             return;
           }
 
@@ -735,8 +834,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         value?.toString() ?? '-',
         style: const TextStyle(fontSize: 12),
       );
-
-  Widget _buildEmployeesReport(List<dynamic> employees) {
+        Widget _buildEmployeesReport(List<dynamic> employees) {
     if (employees.isEmpty) return _emptyReport('تقرير الموظفين');
 
     return _reportCard(
@@ -1055,108 +1153,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     html.Url.revokeObjectUrl(url);
   }
-
-  // نافذة نجاح التصدير في منتصف الشاشة.
-  Future<void> _showExportSuccessMessage(String format) async {
-    if (!mounted) return;
-
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierColor: Colors.black54,
-      builder: (dialogContext) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Dialog(
-            backgroundColor: Colors.white,
-            elevation: 12,
-            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 390),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 66,
-                      height: 66,
-                      decoration: BoxDecoration(
-                        color: const Color(0xffECFDF5),
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: const Icon(
-                        LucideIcons.circleCheck,
-                        color: Color(0xff16A34A),
-                        size: 36,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'تم التصدير بنجاح',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Color(0xff111827),
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 9),
-                    Text(
-                      'تم إنشاء تقرير $format بنجاح، '
-                      'وأصبح الملف جاهزًا للاستخدام.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xff6B7280),
-                        fontSize: 13,
-                        height: 1.7,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 44,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.of(dialogContext).pop();
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryBlue,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          'حسنًا',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _exportExcel() async {
+    Future<void> _exportExcel() async {
     final rows = _currentExportRows();
 
     if (rows.length <= 1) {
       if (!mounted) return;
-      _showNoDataReportMessage();
+      await _showNoDataReportMessage();
       return;
     }
 
@@ -1190,12 +1192,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('تعذر تصدير Excel: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      await _showExportErrorMessage('Excel', e);
     }
   }
 
@@ -1204,7 +1201,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
     if (rows.length <= 1) {
       if (!mounted) return;
-      _showNoDataReportMessage();
+      await _showNoDataReportMessage();
       return;
     }
 
@@ -1288,122 +1285,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('تعذر تصدير PDF: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      await _showExportErrorMessage('PDF', e);
     }
-  }
-}
-
-class _NoDataReportToast extends StatelessWidget {
-  final VoidCallback onClose;
-
-  const _NoDataReportToast({
-    required this.onClose,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      tween: Tween(begin: 0.0, end: 1.0),
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, -8 * (1 - value)),
-            child: child,
-          ),
-        );
-      },
-      child: Container(
-        width: 350,
-        constraints: const BoxConstraints(maxWidth: 320),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x22000000),
-              blurRadius: 20,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 10,
-        ),
-        child: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF1F2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  LucideIcons.fileWarning,
-                  color: Color(0xFFDC2626),
-                  size: 19,
-                ),
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'لا يمكن إنشاء التقرير',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        color: Color(0xFF111827),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'لا توجد بيانات متاحة للتصدير حاليًا',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        color: Color(0xFF6B7280),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onClose,
-                  borderRadius: BorderRadius.circular(20),
-                  child: const Padding(
-                    padding: EdgeInsets.all(7),
-                    child: Icon(
-                      LucideIcons.x,
-                      color: Color(0xFF6B7280),
-                      size: 19,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
