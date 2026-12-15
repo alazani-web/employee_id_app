@@ -1,43 +1,32 @@
 
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hijri_core/hijri_core.dart' as hijri;
 
-/// منتقي التاريخ الموحد في التطبيق بالكامل.
 class AppDatePicker {
   static const Color primaryBlue = Color(0xff1565C0);
 
   static Future<String?> show(
     BuildContext context, {
     DateTime? initialDate,
-  }) async {
-    final safeInitial = initialDate ?? DateTime.now();
+  }) {
+    final date = initialDate ?? DateTime.now();
 
     return showDialog<String>(
       context: context,
       barrierDismissible: true,
       builder: (_) => _UnifiedDatePickerDialog(
-        initialDate: DateTime(
-          safeInitial.year,
-          safeInitial.month,
-          safeInitial.day,
-        ),
+        initialDate: DateTime(date.year, date.month, date.day),
       ),
     );
   }
 }
 
-/// حركة هادئة لعجلة التاريخ تمنع الاندفاع السريع.
-class _GentleWheelScrollPhysics extends FixedExtentScrollPhysics {
-  const _GentleWheelScrollPhysics({super.parent});
+class _MonthYearChoice {
+  const _MonthYearChoice(this.month, this.year);
 
-  @override
-  double get minFlingVelocity => 100000;
-
-  @override
-  double get maxFlingVelocity => 300;
+  final int month;
+  final int year;
 }
 
 class _UnifiedDatePickerDialog extends StatefulWidget {
@@ -53,262 +42,79 @@ class _UnifiedDatePickerDialog extends StatefulWidget {
 class _UnifiedDatePickerDialogState
     extends State<_UnifiedDatePickerDialog> {
   static const List<String> _gregorianMonths = [
-    'يناير',
-    'فبراير',
-    'مارس',
-    'أبريل',
-    'مايو',
-    'يونيو',
-    'يوليو',
-    'أغسطس',
-    'سبتمبر',
-    'أكتوبر',
-    'نوفمبر',
-    'ديسمبر',
+    'يناير', 'فبراير', 'مارس', 'أبريل',
+    'مايو', 'يونيو', 'يوليو', 'أغسطس',
+    'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
   ];
 
   static const List<String> _hijriMonths = [
-    'محرم',
-    'صفر',
-    'ربيع الأول',
-    'ربيع الآخر',
-    'جمادى الأولى',
-    'جمادى الآخرة',
-    'رجب',
-    'شعبان',
-    'رمضان',
-    'شوال',
-    'ذو القعدة',
-    'ذو الحجة',
+    'محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر',
+    'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان',
+    'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة',
   ];
 
   static const List<String> _weekDays = [
-    'أحد',
-    'اثنين',
-    'ثلاثاء',
-    'أربعاء',
-    'خميس',
-    'جمعة',
-    'سبت',
+    'أحد', 'اثنين', 'ثلاثاء', 'أربعاء',
+    'خميس', 'جمعة', 'سبت',
   ];
 
-  late DateTime _selectedGregorian;
   late int _day;
   late int _month;
   late int _year;
 
   bool _isHijri = false;
 
-  FixedExtentScrollController? _dayController;
-  FixedExtentScrollController? _monthController;
-  FixedExtentScrollController? _yearController;
-
   @override
   void initState() {
     super.initState();
-
-    _selectedGregorian = widget.initialDate;
-    _setGregorianWheels(widget.initialDate);
-    _createControllers();
+    _setFromGregorian(widget.initialDate);
   }
 
-  void _createControllers() {
-    _dayController?.dispose();
-    _monthController?.dispose();
-    _yearController?.dispose();
-
-    _dayController = FixedExtentScrollController(
-      initialItem: _day - 1,
-    );
-
-    _monthController = FixedExtentScrollController(
-      initialItem: _month - 1,
-    );
-
-    final yearIndex = _year - _yearMin;
-
-    _yearController = FixedExtentScrollController(
-      initialItem: yearIndex.clamp(0, _yearMax - _yearMin),
-    );
-  }
-
-  int get _yearMin {
-    final current = _isHijri
+  int get _currentYear {
+    return _isHijri
         ? _HijriDate.fromGregorian(DateTime.now()).year
         : DateTime.now().year;
-
-    return current - 50;
   }
 
-  int get _yearMax {
-    final current = _isHijri
-        ? _HijriDate.fromGregorian(DateTime.now()).year
-        : DateTime.now().year;
-
-    return current + 50;
+  int get _daysInMonth {
+    return _isHijri
+        ? _HijriDate.daysInMonth(_year, _month)
+        : DateUtils.getDaysInMonth(_year, _month);
   }
 
-  void _setGregorianWheels(DateTime date) {
-    _selectedGregorian = DateTime(
-      date.year,
-      date.month,
-      date.day,
-    );
+  List<String> get _months =>
+      _isHijri ? _hijriMonths : _gregorianMonths;
 
+  String get _calendarName => _isHijri ? 'هجري' : 'ميلادي';
+
+  String get _conversionLabel =>
+      _isHijri ? 'التحويل إلى الميلادي' : 'التحويل إلى الهجري';
+
+  IconData get _conversionIcon =>
+      _isHijri ? Icons.calendar_month_rounded : Icons.nights_stay_rounded;
+
+  void _setFromGregorian(DateTime date) {
     if (_isHijri) {
-      final h = _HijriDate.fromGregorian(_selectedGregorian);
-
-      _day = h.day;
-      _month = h.month;
-      _year = h.year;
+      final result = _HijriDate.fromGregorian(date);
+      _day = result.day;
+      _month = result.month;
+      _year = result.year;
     } else {
-      _day = _selectedGregorian.day;
-      _month = _selectedGregorian.month;
-      _year = _selectedGregorian.year;
+      _day = date.day;
+      _month = date.month;
+      _year = date.year;
     }
   }
 
-  void _toggleCalendar() {
-    final currentGregorian = _selectedGregorianFromWheels();
-
-    setState(() {
-      _isHijri = !_isHijri;
-      _setGregorianWheels(currentGregorian);
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _syncWheelControllers();
-    });
-  }
-
-  void _syncWheelControllers() {
-    if (_dayController != null && _dayController!.hasClients) {
-      _dayController!.jumpToItem(
-        (_day - 1).clamp(0, _daysInCurrentMonth - 1).toInt(),
-      );
-    }
-
-    if (_monthController != null && _monthController!.hasClients) {
-      _monthController!.jumpToItem(
-        (_month - 1).clamp(0, 11).toInt(),
-      );
-    }
-
-    if (_yearController != null && _yearController!.hasClients) {
-      _yearController!.jumpToItem(
-        (_year - _yearMin).clamp(0, _yearMax - _yearMin).toInt(),
-      );
-    }
-  }
-
-  DateTime _selectedGregorianFromWheels() {
+  DateTime _selectedGregorian() {
     if (_isHijri) {
       return _HijriDate(_year, _month, _day).toGregorian();
     }
 
-    final maxDay = DateUtils.getDaysInMonth(_year, _month);
-    final safeDay = math.min(_day, maxDay);
-
-    return DateTime(_year, _month, safeDay);
+    return DateTime(_year, _month, _day);
   }
 
-  int get _daysInCurrentMonth {
-    if (!_isHijri) {
-      return DateUtils.getDaysInMonth(_year, _month);
-    }
-
-    return _HijriDate.daysInMonth(_year, _month);
-  }
-
-  void _selectionHaptic() {
-    HapticFeedback.selectionClick();
-  }
-
-  void _changeDay(int value) {
-    if (value == _day) return;
-
-    setState(() {
-      _day = value;
-      _selectedGregorian = _selectedGregorianFromWheels();
-    });
-
-    _selectionHaptic();
-  }
-
-  void _changeMonth(int value) {
-    if (value == _month) return;
-
-    final oldDay = _day;
-
-    setState(() {
-      _month = value;
-
-      if (_day > _daysInCurrentMonth) {
-        _day = _daysInCurrentMonth;
-      }
-
-      _selectedGregorian = _selectedGregorianFromWheels();
-    });
-
-    if (_day != oldDay) {
-      _dayController?.animateToItem(
-        _day - 1,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOutCubic,
-      );
-    }
-
-    _selectionHaptic();
-  }
-
-  void _changeYear(int value) {
-    if (value == _year) return;
-
-    final oldDay = _day;
-
-    setState(() {
-      _year = value;
-
-      if (_day > _daysInCurrentMonth) {
-        _day = _daysInCurrentMonth;
-      }
-
-      _selectedGregorian = _selectedGregorianFromWheels();
-    });
-
-    if (_day != oldDay) {
-      _dayController?.animateToItem(
-        _day - 1,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOutCubic,
-      );
-    }
-
-    _selectionHaptic();
-  }
-
-  String get _selectedTitle {
-    return '${_toArabicDigits(_day)} '
-        '${(_isHijri ? _hijriMonths : _gregorianMonths)[_month - 1]} '
-        '${_toArabicDigits(_year)}';
-  }
-
-  String get _calendarLabel => _isHijri ? 'هجري' : 'ميلادي';
-
-  String _toArabicDigits(Object value) {
-    const western = '0123456789';
-    const arabic = '٠١٢٣٤٥٦٧٨٩';
-
-    return value
-        .toString()
-        .split('')
-        .map((char) {
-          final index = western.indexOf(char);
-          return index == -1 ? char : arabic[index];
-        })
-        .join();
-  }
+  String _digits(Object value) => value.toString();
 
   String _formatGregorian(DateTime date) {
     return '${date.year.toString().padLeft(4, '0')}-'
@@ -316,649 +122,637 @@ class _UnifiedDatePickerDialogState
         '${date.day.toString().padLeft(2, '0')}';
   }
 
-  @override
-  void dispose() {
-    _dayController?.dispose();
-    _monthController?.dispose();
-    _yearController?.dispose();
-    super.dispose();
+  int get _firstWeekdayOffset {
+    final firstDate = _isHijri
+        ? _HijriDate(_year, _month, 1).toGregorian()
+        : DateTime(_year, _month, 1);
+
+    return firstDate.weekday % 7;
+  }
+
+  String get _monthYearTitle =>
+      '${_months[_month - 1]} ${_digits(_year)}';
+
+  String get _selectedTitle =>
+      '${_digits(_day)} ${_months[_month - 1]} ${_digits(_year)}';
+
+  String get _weekdayLabel =>
+      _weekDays[_selectedGregorian().weekday % 7];
+
+  void _toggleCalendar() {
+    final currentDate = _selectedGregorian();
+
+    setState(() {
+      _isHijri = !_isHijri;
+      _setFromGregorian(currentDate);
+    });
+
+    HapticFeedback.selectionClick();
+  }
+
+  void _selectDay(int day) {
+    if (day < 1 || day > _daysInMonth) return;
+
+    setState(() {
+      _day = day;
+    });
+
+    HapticFeedback.selectionClick();
+  }
+
+  void _moveMonth(int amount) {
+    setState(() {
+      _month += amount;
+
+      if (_month > 12) {
+        _month = 1;
+        _year++;
+      } else if (_month < 1) {
+        _month = 12;
+        _year--;
+      }
+
+      if (_day > _daysInMonth) {
+        _day = _daysInMonth;
+      }
+    });
+
+    HapticFeedback.selectionClick();
+  }
+
+  Future<void> _showMonthYearPicker() async {
+    int tempMonth = _month;
+    int tempYear = _year;
+
+    final minYear = _currentYear - 50;
+    final maxYear = _currentYear + 50;
+    final months = _months;
+
+    final result = await showDialog<_MonthYearChoice>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: Dialog(
+                backgroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 330),
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'اختيار الشهر والسنة',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        const Text(
+                          'الشهر',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.black54,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        DropdownButtonFormField<int>(
+                          value: tempMonth,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: const Color(0xffF5F8FE),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                          items: List.generate(12, (index) {
+                            return DropdownMenuItem<int>(
+                              value: index + 1,
+                              child: Text(months[index]),
+                            );
+                          }),
+                          onChanged: (value) {
+                            if (value == null) return;
+                            setDialogState(() {
+                              tempMonth = value;
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'السنة',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.black54,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        DropdownButtonFormField<int>(
+                          value: tempYear,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            filled: true,
+                            fillColor: const Color(0xffF5F8FE),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                          items: List.generate(
+                            maxYear - minYear + 1,
+                            (index) {
+                              final year = minYear + index;
+                              return DropdownMenuItem<int>(
+                                value: year,
+                                child: Text(_digits(year)),
+                              );
+                            },
+                          ),
+                          onChanged: (value) {
+                            if (value == null) return;
+                            setDialogState(() {
+                              tempYear = value;
+                            });
+                          },
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () =>
+                                    Navigator.pop(dialogContext),
+                                child: const Text('إلغاء'),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      AppDatePicker.primaryBlue,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () {
+                                  Navigator.pop(
+                                    dialogContext,
+                                    _MonthYearChoice(
+                                      tempMonth,
+                                      tempYear,
+                                    ),
+                                  );
+                                },
+                                child: const Text('تطبيق'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (!mounted || result == null) return;
+
+    setState(() {
+      _month = result.month;
+      _year = result.year;
+
+      if (_day > _daysInMonth) {
+        _day = _daysInMonth;
+      }
+    });
+
+    HapticFeedback.selectionClick();
   }
 
   @override
   Widget build(BuildContext context) {
-    final selectedGregorian = _selectedGregorianFromWheels();
-    final gregorianWeekday =
-        _weekDays[selectedGregorian.weekday % 7];
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final date = _selectedGregorian();
+
+    final offset = _firstWeekdayOffset;
+    final days = _daysInMonth;
+    final rows = (offset + days + 6) ~/ 7;
+    final totalCells = rows * 7;
+
+    final availableHeight = screenHeight * 0.88;
+    final compact = availableHeight < 560;
+    final cellHeight = compact ? 34.0 : 39.0;
+    final gridHeight = rows * cellHeight + (rows - 1) * 4;
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(
-          horizontal: 18,
-          vertical: 24,
+          horizontal: 14,
+          vertical: 12,
         ),
         backgroundColor: Colors.white,
-        elevation: 12,
+        elevation: 10,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(22),
         ),
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: 380,
-            maxHeight: 590,
+          constraints: BoxConstraints(
+            maxWidth: 390,
+            maxHeight: availableHeight,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildHeader(selectedGregorian, gregorianWeekday),
-              _buildCalendarToggle(),
-              _buildWheels(),
-              _buildSelectedGregorianHint(selectedGregorian),
-              _buildActions(selectedGregorian),
-            ],
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildHeader(compact),
+                _buildMonthNavigation(compact),
+                _buildWeekDays(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 15),
+                  child: SizedBox(
+                    height: gridHeight,
+                    child: GridView.builder(
+                      padding: EdgeInsets.zero,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: totalCells,
+                      gridDelegate:
+                          SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 7,
+                        crossAxisSpacing: 4,
+                        mainAxisSpacing: 4,
+                        mainAxisExtent: cellHeight,
+                      ),
+                      itemBuilder: (context, index) {
+                        final day = index - offset + 1;
+
+                        if (day < 1 || day > days) {
+                          return const SizedBox.shrink();
+                        }
+
+                        return _buildDayCell(day);
+                      },
+                    ),
+                  ),
+                ),
+                _buildGregorianHint(date),
+                _buildActions(date, compact),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader(
-    DateTime selectedGregorian,
-    String weekday,
-  ) {
+  Widget _buildHeader(bool compact) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-      decoration: const BoxDecoration(
-        color: Color(0xffF7FAFF),
+      padding: EdgeInsets.fromLTRB(
+        17,
+        compact ? 11 : 14,
+        17,
+        compact ? 10 : 13,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      color: const Color(0xffF7FAFF),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppDatePicker.primaryBlue.withValues(
-                    alpha: .10,
-                  ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.calendar_month_rounded,
-                  color: AppDatePicker.primaryBlue,
-                  size: 21,
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'اختيار التاريخ',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.black54,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _selectedTitle,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.black87,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'إغلاق',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: Colors.black54,
-                ),
-              ),
-            ],
+          Container(
+            width: compact ? 38 : 43,
+            height: compact ? 38 : 43,
+            decoration: BoxDecoration(
+              color: AppDatePicker.primaryBlue.withValues(alpha: .10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(
+              Icons.calendar_month_rounded,
+              color: AppDatePicker.primaryBlue,
+              size: 22,
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Icon(
-                Icons.event_available_rounded,
-                size: 15,
-                color: AppDatePicker.primaryBlue,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                '$_weekdayLabel · $_calendarLabel',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Colors.black54,
-                  fontWeight: FontWeight.w600,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'اختيار التاريخ',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.black54,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-            ],
+                Text(
+                  _selectedTitle,
+                  style: TextStyle(
+                    fontSize: compact ? 16 : 18,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xff172554),
+                  ),
+                ),
+                Text(
+                  '$_weekdayLabel · $_calendarName',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: Colors.black54,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: 'إغلاق',
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close_rounded),
           ),
         ],
       ),
     );
   }
 
-  String get _weekdayLabel {
-    if (_isHijri) {
-      return _weekDays[
-        _selectedGregorianFromWheels().weekday % 7
-      ];
-    }
-
-    return _weekDays[_selectedGregorian.weekday % 7];
-  }
-
-  Widget _buildCalendarToggle() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
-      child: Container(
-        height: 44,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: const Color(0xffF1F5F9),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: _buildCalendarOption(
-                'ميلادي',
-                !_isHijri,
-              ),
-            ),
-            Expanded(
-              child: _buildCalendarOption(
-                'هجري',
-                _isHijri,
-              ),
-            ),
-          ],
-        ),
+  Widget _buildMonthNavigation(bool compact) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(15, 10, 15, 0),
+      height: compact ? 41 : 46,
+      decoration: BoxDecoration(
+        color: const Color(0xffEAF1FC),
+        borderRadius: BorderRadius.circular(12),
       ),
-    );
-  }
-
-  Widget _buildCalendarOption(
-    String label,
-    bool selected,
-  ) {
-    return GestureDetector(
-      onTap: selected ? null : _toggleCalendar,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected
-              ? AppDatePicker.primaryBlue
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: AppDatePicker.primaryBlue.withValues(
-                      alpha: .16,
-                    ),
-                    blurRadius: 7,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: selected ? Colors.white : Colors.black54,
+      child: Row(
+        children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _moveMonth(-1),
+            icon: const Icon(
+              Icons.chevron_right_rounded,
+              color: AppDatePicker.primaryBlue,
+              size: 27,
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildWheels() {
-    final days = _daysInCurrentMonth;
-
-    final years = List<int>.generate(
-      _yearMax - _yearMin + 1,
-      (index) => _yearMin + index,
-    );
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 7, 12, 0),
-      child: SizedBox(
-        height: 185,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Center(
-                  child: Container(
-                    height: 48,
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppDatePicker.primaryBlue.withValues(
-                        alpha: .07,
-                      ),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(
-                        color: AppDatePicker.primaryBlue.withValues(
-                          alpha: .14,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: _buildWheel(
-                    controller: _dayController,
-                    itemCount: days,
-                    onChanged: _changeDay,
-                    itemBuilder: (value) =>
-                        _wheelText(_toArabicDigits(value)),
-                  ),
-                ),
-                Expanded(
-                  flex: 3,
-                  child: _buildWheel(
-                    controller: _monthController,
-                    itemCount: 12,
-                    onChanged: _changeMonth,
-                    itemBuilder: (value) => _wheelText(
-                      (_isHijri
-                          ? _hijriMonths
-                          : _gregorianMonths)[value - 1],
-                      compact: false,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  flex: 2,
-                  child: _buildWheel(
-                    controller: _yearController,
-                    itemCount: years.length,
-                    onChanged: _changeYear,
-                    itemBuilder: (value) =>
-                        _wheelText(_toArabicDigits(value)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildWheel({
-    required FixedExtentScrollController? controller,
-    required int itemCount,
-    required ValueChanged<int> onChanged,
-    required Widget Function(int value) itemBuilder,
-  }) {
-    if (controller == null) {
-      return const SizedBox.shrink();
-    }
-
-    return GestureDetector(
-      onTap: () => _showSelectionList(
-        itemCount: itemCount,
-        selectedValue: _currentWheelValue(itemCount),
-        onSelected: onChanged,
-      ),
-      child: ListWheelScrollView.useDelegate(
-        controller: controller,
-        itemExtent: 48,
-        diameterRatio: 1.65,
-        perspective: 0.002,
-
-        // التعديل الأساسي: منع الاندفاع السريع.
-        physics: const _GentleWheelScrollPhysics(
-          parent: ClampingScrollPhysics(),
-        ),
-
-        overAndUnderCenterOpacity: 0.42,
-        onSelectedItemChanged: (index) {
-          final value =
-              itemCount > 31 ? _yearMin + index : index + 1;
-
-          onChanged(value);
-        },
-        childDelegate: ListWheelChildBuilderDelegate(
-          childCount: itemCount,
-          builder: (context, index) {
-            final value =
-                itemCount > 31 ? _yearMin + index : index + 1;
-
-            return Center(
-              child: itemBuilder(value),
-            );
-          },
-        ),
-      ),
-    );
-  }
-
-  int _currentWheelValue(int itemCount) {
-    if (itemCount > 31) return _year;
-    if (itemCount == 12) return _month;
-    return _day;
-  }
-
-  Future<void> _showSelectionList({
-    required int itemCount,
-    required int selectedValue,
-    required ValueChanged<int> onSelected,
-  }) async {
-    final isYear = itemCount > 31;
-    final isMonth = itemCount == 12;
-
-    final values = List<int>.generate(
-      itemCount,
-      (index) => isYear ? _yearMin + index : index + 1,
-    );
-
-    final title = isYear
-        ? 'اختيار السنة'
-        : isMonth
-            ? 'اختيار الشهر'
-            : 'اختيار اليوم';
-
-    final selectedIndex = isYear
-        ? selectedValue - _yearMin
-        : selectedValue - 1;
-
-    final listController = ScrollController(
-      initialScrollOffset: math.max(
-        0.0,
-        selectedIndex * 50.0 - 150.0,
-      ),
-    );
-
-    final result = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: Dialog(
-            backgroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 340,
-                maxHeight: 500,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: _showMonthYearPicker,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      18,
-                      16,
-                      10,
-                      10,
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () =>
-                              Navigator.pop(dialogContext),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: ListView.builder(
-                      controller: listController,
-                      itemExtent: 50,
-                      itemCount: values.length,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      itemBuilder: (_, index) {
-                        final value = values[index];
-                        final selected = value == selectedValue;
-
-                        final label = isYear
-                            ? _toArabicDigits(value)
-                            : isMonth
-                                ? (_isHijri
-                                    ? _hijriMonths[value - 1]
-                                    : _gregorianMonths[value - 1])
-                                : _toArabicDigits(value);
-
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 3,
-                          ),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () =>
-                                Navigator.pop(dialogContext, value),
-                            child: Container(
-                              height: 44,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? AppDatePicker.primaryBlue
-                                        .withValues(alpha: .10)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(12),
-                                border: selected
-                                    ? Border.all(
-                                        color: AppDatePicker
-                                            .primaryBlue
-                                            .withValues(alpha: .28),
-                                      )
-                                    : null,
-                              ),
-                              child: Text(
-                                label,
-                                style: TextStyle(
-                                  fontSize: isMonth ? 14 : 16,
-                                  fontWeight: selected
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  color: selected
-                                      ? AppDatePicker.primaryBlue
-                                      : Colors.black87,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 44,
-                      child: OutlinedButton(
-                        onPressed: () =>
-                            Navigator.pop(dialogContext),
-                        child: const Text(
-                          'إلغاء',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
+                  Flexible(
+                    child: Text(
+                      _monthYearTitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xff263859),
                       ),
                     ),
+                  ),
+                  const SizedBox(width: 5),
+                  const Icon(
+                    Icons.arrow_drop_down_rounded,
+                    color: AppDatePicker.primaryBlue,
+                    size: 21,
                   ),
                 ],
               ),
             ),
           ),
-        );
-      },
-    );
-
-    listController.dispose();
-
-    if (!mounted || result == null) return;
-
-    onSelected(result);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-
-      if (isYear &&
-          _yearController != null &&
-          _yearController!.hasClients) {
-        _yearController!.jumpToItem(
-          (result - _yearMin)
-              .clamp(0, _yearMax - _yearMin)
-              .toInt(),
-        );
-      } else if (isMonth &&
-          _monthController != null &&
-          _monthController!.hasClients) {
-        _monthController!.jumpToItem(
-          (result - 1).clamp(0, 11).toInt(),
-        );
-      } else if (_dayController != null &&
-          _dayController!.hasClients) {
-        _dayController!.jumpToItem(
-          (result - 1)
-              .clamp(0, _daysInCurrentMonth - 1)
-              .toInt(),
-        );
-      }
-    });
-  }
-
-  Widget _wheelText(
-    String text, {
-    bool compact = true,
-  }) {
-    return Text(
-      text,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: compact ? 19 : 15,
-        fontWeight: FontWeight.w800,
-        color: Colors.black87,
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _moveMonth(1),
+            icon: const Icon(
+              Icons.chevron_left_rounded,
+              color: AppDatePicker.primaryBlue,
+              size: 27,
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSelectedGregorianHint(
-    DateTime selectedGregorian,
-  ) {
+  Widget _buildWeekDays() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 2),
-      child: Text(
-        'سيتم حفظ التاريخ ميلاديًا: '
-        '${_toArabicDigits(selectedGregorian.day)} '
-        '${_gregorianMonths[selectedGregorian.month - 1]} '
-        '${_toArabicDigits(selectedGregorian.year)}',
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontSize: 10,
-          color: Colors.black45,
-          fontWeight: FontWeight.w600,
+      padding: const EdgeInsets.fromLTRB(15, 9, 15, 5),
+      child: Row(
+        children: _weekDays.map((day) {
+          return Expanded(
+            child: Center(
+              child: Text(
+                day,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xff475569),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildDayCell(int day) {
+    final selected = day == _day;
+    final today = _isToday(day);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(9),
+        onTap: () => _selectDay(day),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? AppDatePicker.primaryBlue
+                : today
+                    ? const Color(0xffEAF2FF)
+                    : Colors.white,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: selected
+                  ? AppDatePicker.primaryBlue
+                  : today
+                      ? AppDatePicker.primaryBlue.withValues(alpha: .4)
+                      : const Color(0xffE2E8F0),
+            ),
+          ),
+          child: Text(
+            _digits(day),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: selected || today
+                  ? FontWeight.w800
+                  : FontWeight.w600,
+              color: selected ? Colors.white : const Color(0xff172033),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildActions(DateTime selectedGregorian) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+  bool _isToday(int day) {
+    final today = DateTime.now();
+
+    if (_isHijri) {
+      final h = _HijriDate.fromGregorian(today);
+      return h.year == _year && h.month == _month && h.day == day;
+    }
+
+    return today.year == _year &&
+        today.month == _month &&
+        today.day == day;
+  }
+
+  Widget _buildGregorianHint(DateTime date) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(15, 10, 15, 1),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 9,
+      ),
+      decoration: BoxDecoration(
+        color: const Color(0xffEEF4FF),
+        borderRadius: BorderRadius.circular(11),
+      ),
       child: Row(
         children: [
+          const Icon(
+            Icons.info_outline_rounded,
+            color: AppDatePicker.primaryBlue,
+            size: 17,
+          ),
+          const SizedBox(width: 7),
           Expanded(
-            child: SizedBox(
-              height: 48,
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.black54,
-                  side: BorderSide(
-                    color: Colors.grey.shade200,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
+            child: Text(
+              'التاريخ الميلادي: '
+              '${_digits(date.day)} ${_gregorianMonths[date.month - 1]} '
+              '${_digits(date.year)}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 10,
+                color: Color(0xff263859),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActions(DateTime date, bool compact) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        15,
+        compact ? 9 : 11,
+        15,
+        compact ? 12 : 14,
+      ),
+      child: Column(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            height: compact ? 40 : 44,
+            child: OutlinedButton.icon(
+              onPressed: _toggleCalendar,
+              icon: Icon(_conversionIcon, size: 18),
+              label: Text(
+                _conversionLabel,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
                 ),
-                child: const Text(
-                  'إلغاء',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppDatePicker.primaryBlue,
+                side: BorderSide(
+                  color: AppDatePicker.primaryBlue.withValues(alpha: .35),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: SizedBox(
-              height: 48,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(
-                    context,
-                    _formatGregorian(selectedGregorian),
-                  );
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppDatePicker.primaryBlue,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
-                child: const Text(
-                  'تأكيد',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: compact ? 40 : 44,
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.black54,
+                      side: BorderSide(color: Colors.grey.shade300),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'إلغاء',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: compact ? 40 : 44,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(context, _formatGregorian(date));
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppDatePicker.primaryBlue,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Text(
+                      'تأكيد',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -966,13 +760,8 @@ class _UnifiedDatePickerDialogState
   }
 }
 
-/// تحويل تقويمي إسلامي إلى ومن الميلادي.
 class _HijriDate {
-  const _HijriDate(
-    this.year,
-    this.month,
-    this.day,
-  );
+  const _HijriDate(this.year, this.month, this.day);
 
   final int year;
   final int month;
@@ -984,52 +773,23 @@ class _HijriDate {
     );
 
     if (result == null) {
-      throw StateError(
-        'تعذر تحويل التاريخ الميلادي إلى الهجري '
-        'ضمن نطاق تقويم أم القرى.',
-      );
+      throw StateError('تعذر تحويل التاريخ الميلادي إلى الهجري.');
     }
 
-    return _HijriDate(
-      result.hy,
-      result.hm,
-      result.hd,
-    );
+    return _HijriDate(result.hy, result.hm, result.hd);
   }
 
   DateTime toGregorian() {
-    final result = toGregorianDate(
-      year,
-      month,
-      day,
-    );
+    final result = hijri.toGregorian(year, month, day);
 
     if (result == null) {
-      throw StateError(
-        'تعذر تحويل التاريخ الهجري إلى الميلادي '
-        'ضمن نطاق تقويم أم القرى.',
-      );
+      throw StateError('تعذر تحويل التاريخ الهجري إلى الميلادي.');
     }
 
-    return DateTime(
-      result.year,
-      result.month,
-      result.day,
-    );
+    return DateTime(result.year, result.month, result.day);
   }
 
-  static DateTime? toGregorianDate(
-    int year,
-    int month,
-    int day,
-  ) {
-    return hijri.toGregorian(year, month, day);
-  }
-
-  static int daysInMonth(
-    int year,
-    int month,
-  ) {
+  static int daysInMonth(int year, int month) {
     return hijri.daysInHijriMonth(year, month);
   }
 }
